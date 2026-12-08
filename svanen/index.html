@@ -128,6 +128,10 @@ canvas#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-in
 @keyframes gf{0%{transform:scale(.3);opacity:0}25%{transform:scale(1.1);opacity:1}70%{opacity:1}100%{transform:scale(1.3);opacity:0}}
 @media (prefers-reduced-motion:reduce){.jager .k,.goalflash{animation:none}.btn{transition:none}}
 .fk-in{width:5.5em!important;text-align:center}
+.fk-pts{min-width:3.6em;text-align:right;font-weight:800;white-space:nowrap}.fk-pts small{display:block;font-weight:600;font-size:11px;color:var(--dim)}
+.fkcfg{background:var(--bg);border-radius:10px;padding:8px 10px}.fkcfg>summary{cursor:pointer;font-size:14px;font-weight:600}.fkcfg label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}.fkcfg select,.fkcfg input{width:auto;max-width:60%}
+.fktbl small{display:block;font-size:11px;color:var(--dim);font-weight:600}
+.pub{font-size:12px;font-weight:800;border-radius:99px;padding:4px 10px;border:0;cursor:pointer;white-space:nowrap}.pub.on{background:#d7f5e1;color:#0b5a2a}.pub.off{background:#ffe9a8;color:#3b2a00}
 .matchcard{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .matchcard .res{font-family:var(--display);color:var(--amber);font-size:22px;font-variant-numeric:tabular-nums}
 .live{color:var(--mint);font-weight:800;font-size:12px;letter-spacing:2px}
@@ -258,7 +262,7 @@ function demo(){
 const mk=(name,color,ps)=>({id:uid(),name,color,players:ps.map((p,i)=>({id:uid(),name:p,nr:String(i+1)}))});
 const teams=[mk("Svanarna","#ffc23d",["Anna","Bosse","Cissi","David"]),mk("Isbjörnarna","#4fb3ff",["Erik","Fia","Göran","Hanna"]),mk("Glöggarna","#ff4f9a",["Ida","Jonte","Kajsa","Leffe"])];
 return {demo:true,teams,matches:[],warns:[],
-fk:{events:["Straffar","Pucktrixande","Dragkamp","Frågesport","Sista pucken"].map(n=>({id:uid(),name:n})),scores:{},adj:[]},
+fk:{events:[["Straffar","count"],["Pucktrixande","pts"],["Stafett","time"],["Frågesport","count"],["Längdskott","dist"]].map(([n,type])=>({id:uid(),name:n,type})),scores:{},adj:[]},
 settings:{win:3,draw:1,useHockey:true,autoJager:true,jMin:4,jMax:12}};
 }
 const SB_URL="https://mmqduehygpwjsgiglsrj.supabase.co",SB_KEY="sb_publishable_huWKOekQbwRKr-69S1KBeA_46JRRL_4";
@@ -357,10 +361,31 @@ else{const W=wid===m.home?H:A,L=wid===m.home?A:H;W.w++;L.l++;W.pts+=ot?+f.otWin:
 if(!matchFilter)for(const w of S.warns)if(rows[w.team])rows[w.team].warn++;
 return Object.values(rows).sort((x,y)=>y.pts-x.pts||(y.gf-y.ga)-(x.gf-x.ga)||y.gf-x.gf);
 }
+/* Femkampsgrenar: typ (poäng direkt, tid, avstånd, antal rätt, annat mått), hur resultat blir poäng och om grenen är publicerad */
+const FKT={pts:"Poäng direkt",time:"Tid",dist:"Avstånd",count:"Antal rätt",other:"Annat mått"};
+const rnd=x=>Math.round(x*100)/100;
+const fkVis=ev=>isAdmin||ev.pub!==false||!!S.fk.allPub;
+const fkTotHidden=()=>!isAdmin&&!!S.fk.hideTot&&!S.fk.allPub;
+function fkCfg(ev){const t=FKT[ev.type]?ev.type:"pts";return{t,better:t==="time"?"low":(t==="other"&&ev.better==="low"?"low":"high"),how:t==="time"?"place":(ev.how||(t==="count"?"per":"place")),per:ev.per??1,unit:ev.unit??(t==="dist"?"m":t==="count"?"rätt":""),scale:ev.scale||""}}
+function fkScale(c,n){const s=String(c.scale).split(/[^\d.\-]+/).filter(x=>x!==""&&x!=="-").map(Number).filter(x=>isFinite(x));return s.length?s:Array.from({length:n},(_,i)=>n-i)}
+const fkHas=v=>v!==""&&v!=null&&isFinite(+v);
+function fkCalc(ev){const c=fkCfg(ev),sc=S.fk.scores[ev.id]||{},pts={},place={};
+for(const t of S.teams)pts[t.id]=0;
+const have=S.teams.filter(t=>fkHas(sc[t.id]));
+if(c.t==="pts"||c.how==="per")for(const t of have)pts[t.id]=rnd(+sc[t.id]*(c.t==="pts"?1:+c.per||0));
+const by=c.t==="pts"?"pts":"raw",val=t=>by==="pts"?pts[t.id]:+sc[t.id],low=c.t!=="pts"&&c.better==="low";
+const srt=have.slice().sort((a,b)=>low?val(a)-val(b):val(b)-val(a)),sca=fkScale(c,S.teams.length);
+srt.forEach(t=>{const p=srt.findIndex(x=>val(x)===val(t));place[t.id]=p+1;if(c.t!=="pts"&&c.how==="place")pts[t.id]=sca[p]??0});
+return{c,pts,place}}
+function fmtSec(v){if(!fkHas(v))return"";const s=rnd(+v),m=Math.floor(s/60),r=rnd(s-m*60),rs=String(r).replace(".",",");return m?m+":"+(r<10?"0":"")+rs:rs+" s"}
+function parseSec(str){const s=String(str).trim().replace(/,/g,".").replace(/\s*s$/,"");if(!s)return"";let p=s.split(":");if(p.length===1){const d=s.split(".");if(d.length===3)p=[d[0],d[1]+"."+d[2]]}let tot=0;for(const x of p){if(x===""||!isFinite(+x))return null;tot=tot*60+ +x}return rnd(tot)}
+function fkRaw(c,v){if(!fkHas(v))return"";return c.t==="time"?fmtSec(v):String(v).replace(".",",")+(c.unit?" "+c.unit:"")}
+function fkSummary(c,n){if(c.t==="pts")return"Poäng direkt · tryck för att ändra";const sca=fkScale(c,n);return FKT[c.t]+" · "+(c.how==="per"?String(c.per).replace(".",",")+" p per "+(c.unit||"enhet"):(c.better==="low"?"lägst":"högst")+" vinner · "+sca.slice(0,Math.max(n,1)).join("-")+" p")}
 function fkTotals(){
 const ht=hockeyTable(),hp={};ht.forEach(r=>hp[r.t.id]=r);
+const fkPts={};for(const ev of S.fk.events)fkPts[ev.id]=fkCalc(ev);
 return S.teams.map(t=>{
-let fk=0;for(const ev of S.fk.events){const v=+((S.fk.scores[ev.id]||{})[t.id]||0);fk+=isNaN(v)?0:v}
+let fk=0;for(const ev of S.fk.events)if(fkVis(ev))fk+=fkPts[ev.id].pts[t.id]||0;fk=rnd(fk);
 const adj=S.fk.adj.filter(a=>a.team===t.id).reduce((s,a)=>s+(+a.pts||0),0);
 const h=hp[t.id]?hp[t.id].pts:0;
 return{t,fk,adj,h,pim:hp[t.id]?.pim||0,warn:hp[t.id]?.warn||0,total:fk+adj+(S.settings.useHockey?h:0)};
@@ -622,16 +647,32 @@ ${laps.length?`<div class="tbl-wrap" style="text-align:left"><table><tbody>${lap
 <button class="btn small ghost danger" data-act="arm" data-do="swClear">Rensa alla tider</button>`:""}
 </div>`;
 }
+function fkPtsCell(R,tid){const p=R.place[tid];return p?(R.c.t==="pts"?`${p}:a`:`${R.pts[tid]} p<small>${p}:a</small>`):`<span class="muted">–</span>`}
 function vFem(){
 if(!S.teams.length)return`<h2>Femkamp</h2><div class="empty">Lägg in lag först.</div>`;
 const tot=fkTotals();
-let h=vSW()+`<h2>Femkamp</h2><p class="muted">Skriv in poängen per gren. Lagens tidigare utvisningar och tillsägelser syns nedanför, så att tävlingsledningen kan göra justeringar.</p>`;
+let h=vSW()+`<h2>Femkamp</h2><p class="muted">Ställ in varje gren innan den körs (tid, avstånd, antal rätt eller poäng direkt) och skriv sedan in resultaten, så räknas poängen ut. Nya grenar är dolda för deltagarna tills du trycker på Dold och den blir Publicerad. Lagens tidigare utvisningar och tillsägelser syns nedanför, så att tävlingsledningen kan göra justeringar.</p>`;
+const nHid=S.fk.events.filter(e=>e.pub===false).length;
+h+=`<div class="card stack" style="margin-top:10px;gap:8px"><b>Vad deltagarna ser</b>
+<label class="row" style="justify-content:space-between;flex-wrap:nowrap"><span>Visa totalställningen på resultatlistan</span><input type="checkbox" data-change="fkHideTot" ${S.fk.hideTot?"":"checked"} style="width:auto"></label>
+<div class="row" style="justify-content:space-between"><span class="muted">${nHid?nHid+" av "+S.fk.events.length+" grenar är dolda":"Alla grenar är publicerade"}</span>${nHid?`<button class="btn small" data-act="fkPubAll">Publicera alla grenar</button>`:""}</div>
+<p class="muted" style="margin:0;font-size:13px">En dold gren syns inte för deltagarna och räknas inte in i deras totalställning förrän du publicerar den.</p></div>`;
 for(const ev of S.fk.events){
-const sc=S.fk.scores[ev.id]||{};
-h+=`<div class="card stack" style="margin-top:10px"><div class="row" style="justify-content:space-between"><input type="text" id="fe-${ev.id}" value="${esc(ev.name)}" data-change="fkName" data-id="${ev.id}" style="font-weight:800;flex:1"><button class="btn small ghost danger" data-act="arm" data-do="delFk" data-id="${ev.id}">Ta bort</button></div>
-<div class="stack" style="gap:6px">${S.teams.map(t=>`<label class="row" style="flex-wrap:nowrap;justify-content:space-between;background:var(--bg);border-radius:10px;padding:6px 8px">${teamDot(t)}<span style="flex:1;min-width:0;font-weight:600">${esc(t.name)}</span><input type="number" inputmode="numeric" class="fk-in" id="fs-${ev.id}-${t.id}" value="${esc(sc[t.id]??"")}" data-change="fkScore" data-ev="${ev.id}" data-t="${t.id}" placeholder="0"></label>`).join("")}</div></div>`;
+const sc=S.fk.scores[ev.id]||{},R=fkCalc(ev),c=R.c,n=S.teams.length,sel=(k,v,o)=>`<select data-change="fkCfg" data-id="${ev.id}" data-k="${k}">${o.map(([a,b])=>`<option value="${a}" ${a===v?"selected":""}>${b}</option>`).join("")}</select>`;
+const cfg=`<details class="fkcfg" data-sec="fk-${ev.id}" ${ui.sec&&ui.sec["fk-"+ev.id]?"open":""}><summary>${esc(fkSummary(c,n))}</summary><div class="stack" style="gap:8px;margin-top:8px">
+<label>Grenen går på ${sel("type",c.t,Object.entries(FKT))}</label>
+${c.t==="other"?`<label>Bäst är ${sel("better",c.better,[["high","Högst värde"],["low","Lägst värde"]])}</label>`:""}
+${c.t==="dist"||c.t==="other"||c.t==="count"?`<label>Enhet<input type="text" value="${esc(c.unit)}" maxlength="10" data-change="fkCfg" data-id="${ev.id}" data-k="unit" placeholder="t.ex. m" style="width:6em"></label>`:""}
+${c.t!=="pts"&&c.t!=="time"?`<label>Poäng ges ${sel("how",c.how,[["place","Efter placering"],["per","Per "+(c.unit||"enhet")]])}</label>`:""}
+${c.t!=="pts"&&c.how==="per"?`<label>Poäng per ${esc(c.unit||"enhet")}<input type="text" inputmode="decimal" value="${esc(String(c.per).replace(".",","))}" data-change="fkCfg" data-id="${ev.id}" data-k="per" style="width:5em"></label>`:""}
+${c.t!=="pts"&&c.how==="place"?`<label>Poäng för plats 1, 2, 3 …<input type="text" inputmode="numeric" value="${esc(c.scale)}" data-change="fkCfg" data-id="${ev.id}" data-k="scale" placeholder="${fkScale({scale:""},n).join(",")}" style="width:9em"></label><p class="muted" style="margin:0;font-size:13px">Lämna tomt för ${n} p till vinnaren och en mindre per plats. Lika resultat ger samma poäng.</p>`:""}
+${c.t==="time"?`<p class="muted" style="margin:0;font-size:13px">Skriv tiden som 1:23,4 eller 83,4. Med ⏱ hämtas lagets senaste tid ur stoppuret (eller klockan som den står).</p>`:""}
+</div></details>`;
+const ph=c.t==="time"?"m:ss,t":c.t==="pts"?"0":c.unit||"0";
+h+=`<div class="card stack" style="margin-top:10px"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><input type="text" id="fe-${ev.id}" value="${esc(ev.name)}" data-change="fkName" data-id="${ev.id}" style="font-weight:800;flex:1;min-width:0"><button class="pub ${ev.pub===false?"off":"on"}" data-act="fkPub" data-id="${ev.id}">${ev.pub===false?"Dold":"Publicerad"}</button><button class="btn small ghost danger" data-act="arm" data-do="delFk" data-id="${ev.id}" aria-label="Ta bort grenen">✕</button></div>${cfg}
+<div class="stack" style="gap:6px">${S.teams.map(t=>`<label class="row" style="flex-wrap:nowrap;justify-content:space-between;background:var(--bg);border-radius:10px;padding:6px 8px">${teamDot(t)}<span style="flex:1;min-width:0;font-weight:600">${esc(t.name)}</span>${c.t==="time"?`<button type="button" class="btn small ghost" data-act="fkSW" data-ev="${ev.id}" data-t="${t.id}" aria-label="Hämta tid från stoppuret" title="Hämta tid från stoppuret">⏱</button>`:""}<input ${c.t==="time"?'type="text" autocomplete="off"':'type="text" inputmode="decimal"'} class="fk-in" id="fs-${ev.id}-${t.id}" value="${esc(c.t==="time"?fmtSec(sc[t.id]).replace(" s",""):String(sc[t.id]??"").replace(".",","))}" data-change="fkScore" data-ev="${ev.id}" data-t="${t.id}" placeholder="${esc(ph)}" aria-label="${esc(t.name)}: ${esc(c.t==="pts"?"poäng":FKT[c.t].toLowerCase())}"><span class="fk-pts" id="fp-${ev.id}-${t.id}">${fkPtsCell(R,t.id)}</span></label>`).join("")}</div></div>`;
 }
-h+=`<form class="row" data-form="addFk" style="margin-top:10px"><input type="text" id="newFk" placeholder="Ny gren" maxlength="40" style="flex:1"><button class="btn">Lägg till gren</button></form>`;
+h+=`<form class="row" data-form="addFk" style="margin-top:10px"><input type="text" id="newFk" placeholder="Ny gren" maxlength="40" style="flex:1;min-width:8em"><select id="newFkType" aria-label="Grenen går på" style="width:auto">${Object.entries(FKT).map(([a,b])=>`<option value="${a}">${b}</option>`).join("")}</select><button class="btn">Lägg till gren</button></form>`;
 h+=`<h2>Synder &amp; justeringar</h2><div class="row" style="margin-bottom:10px"><button class="btn" data-act="ev" data-type="warn" data-ctx="fk" style="background:#ffe9a8;color:#3b2a00">Ge tillsägelse i femkampen</button></div><div class="grid2">`;
 for(const r of tot){
 const adj=S.fk.adj.filter(a=>a.team===r.t.id);
@@ -644,8 +685,8 @@ return h+`</div>`;
 }
 function vTabell(){
 const ht=hockeyTable(),tot=fkTotals(),ps=playerStats();
-let h=(isAdmin&&S.teams.length?`<div class="card row" style="justify-content:space-between;margin-top:8px"><span><b>Prisutdelning</b><br><span class="muted">Avslöja priserna ett i taget i helskärm.</span></span><button class="btn primary" data-act="cer">Starta</button></div>`:"")+(S.sched?vSched(true):"")+`<h2>Totalställning</h2><div class="tbl-wrap"><table><thead><tr><th></th><th>Lag</th>${S.settings.useHockey?"<th>Hockey</th>":""}<th>Femkamp</th><th>Just.</th><th>Totalt</th></tr></thead><tbody>
-${tot.map((r,i)=>`<tr class="${i===0&&r.total>0?"lead":""}"><td class="rank">${i+1}</td><td class="name">${teamDot(r.t)} ${esc(r.t.name)}</td>${S.settings.useHockey?`<td>${r.h}</td>`:""}<td>${r.fk}</td><td>${r.adj>0?"+":""}${r.adj}</td><td class="pts">${r.total}</td></tr>`).join("")}</tbody></table></div>`;
+let h=(isAdmin&&S.teams.length?`<div class="card row" style="justify-content:space-between;margin-top:8px"><span><b>Prisutdelning</b><br><span class="muted">Avslöja priserna ett i taget i helskärm.</span></span><button class="btn primary" data-act="cer">Starta</button></div>`:"")+(S.sched?vSched(true):"")+`<h2>Totalställning${isAdmin&&S.fk.hideTot?' <span class="pub off" style="vertical-align:middle">Dold för deltagarna</span>':""}${isAdmin&&S.fk.events.some(e=>e.pub===false)?' <span class="pub off" style="vertical-align:middle">Innehåller dolda grenar</span>':""}</h2>`+(fkTotHidden()?`<div class="card empty">Totalställningen är hemlig just nu. Tävlingsledningen avslöjar den senare.</div>`:`<div class="tbl-wrap"><table><thead><tr><th></th><th>Lag</th>${S.settings.useHockey?"<th>Hockey</th>":""}<th>Femkamp</th><th>Just.</th><th>Totalt</th></tr></thead><tbody>
+${tot.map((r,i)=>`<tr class="${i===0&&r.total>0?"lead":""}"><td class="rank">${i+1}</td><td class="name">${teamDot(r.t)} ${esc(r.t.name)}</td>${S.settings.useHockey?`<td>${r.h}</td>`:""}<td>${r.fk}</td><td>${r.adj>0?"+":""}${r.adj}</td><td class="pts">${r.total}</td></tr>`).join("")}</tbody></table></div>`);
 h+=`<h2>Hockeytabellen</h2><div class="tbl-wrap"><table><thead><tr><th></th><th>Lag</th><th>M</th><th>V</th><th>O</th><th>F</th><th>Mål</th><th>+/-</th><th>Utv</th><th>Tills.</th><th>P</th></tr></thead><tbody>
 ${ht.map((r,i)=>`<tr class="${i===0&&r.pts>0?"lead":""}"><td class="rank">${i+1}</td><td class="name">${teamDot(r.t)} ${esc(r.t.name)}</td><td>${r.gp}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.gf}–${r.ga}</td><td>${r.gf-r.ga}</td><td class="${r.pim?"flag":""}">${r.pim}</td><td class="${r.warn?"flag":""}">${r.warn}</td><td class="pts">${r.pts}</td></tr>`).join("")}</tbody></table></div>
 <p class="muted">${(f=>`${f.win} p för vinst, ${f.tie==="draw"?f.draw+" p för oavgjort":`${f.otWin} p för vinst och ${f.otLoss} p för förlust efter ${f.tie==="so"?"straffar":"förlängning/straffar"}`}`)(fmtS())}. Bara avslutade matcher räknas.${S.sched&&S.sched.fixtures.some(f=>!f.g)?" Slutspelet avgör hockeymästaren och ger inga tabellpoäng.":""}</p>`;
@@ -739,8 +780,8 @@ if(m){h+=`<h2>Pågående match</h2>`+board(m,true);const ev=m.events.slice(-5).r
 h+=vTabell();
 const done=S.matches.filter(x=>x.status==="done").slice().reverse();
 if(done.length)h+=`<h2>Resultat</h2><div class="stack">`+done.map(x=>{const[s1,s2]=score(x),H=team(x.home),A=team(x.away);return`<div class="card matchcard"><span>${H?teamDot(H):""} ${esc(H?.name)} – ${esc(A?.name)} ${A?teamDot(A):""}</span><span class="res">${resLabel(x)}</span></div>`}).join("")+`</div>`;
-const fkAny=S.fk.events.some(ev=>Object.values(S.fk.scores[ev.id]||{}).some(v=>v!==""&&v!=null));
-if(fkAny)h+=`<h2>Femkampen gren för gren</h2><div class="tbl-wrap"><table class="fktbl"><thead><tr><th>Gren</th>${S.teams.map(t=>`<th>${esc(t.name)}</th>`).join("")}</tr></thead><tbody>${S.fk.events.map(ev=>`<tr><td class="name">${esc(ev.name)}</td>${S.teams.map(t=>{const v=(S.fk.scores[ev.id]||{})[t.id];return`<td>${v===""||v==null?"–":esc(v)}</td>`}).join("")}</tr>`).join("")}</tbody></table></div>`;
+const fkEv=S.fk.events.filter(fkVis),fkAny=fkEv.some(ev=>Object.values(S.fk.scores[ev.id]||{}).some(fkHas)),fkWait=S.fk.events.length-fkEv.length;
+if(fkAny)h+=`<h2>Femkampen gren för gren</h2><div class="tbl-wrap"><table class="fktbl"><thead><tr><th>Gren</th>${S.teams.map(t=>`<th>${esc(t.name)}</th>`).join("")}</tr></thead><tbody>${fkEv.map(ev=>{const R=fkCalc(ev),sc=S.fk.scores[ev.id]||{};return`<tr><td class="name">${esc(ev.name)}</td>${S.teams.map(t=>{const v=sc[t.id];return`<td>${fkHas(v)?esc(R.pts[t.id])+(R.c.t!=="pts"?`<small>${esc(fkRaw(R.c,v))}</small>`:""):"–"}</td>`}).join("")}</tr>`}).join("")}</tbody></table></div>`+(fkWait?`<p class="muted">${fkWait===1?"En gren väntar":fkWait+" grenar väntar"} på att tävlingsledningen publicerar resultatet.</p>`:"");
 return h+foot;
 }
 function openDecide(m){
@@ -939,7 +980,7 @@ case"genApply":if(ui.gen)genApply();break;
 case"delSched":delete S.sched;break;
 case"resetHockey":S.matches=[];delete S.sched;delete S.jagerLive;S.jx=[];ui.openMatch=null;toast("Hockeyn är nollställd");break;
 case"resetFk":S.fk.scores={};S.fk.adj=[];S.warns=[];toast("Femkampen är nollställd");break;
-case"archive":{const yr=new Date(startAt()).getFullYear();const snap=JSON.parse(JSON.stringify(S));delete snap.archive;delete snap.jagerLive;
+case"archive":{const yr=new Date(startAt()).getFullYear();const snap=JSON.parse(JSON.stringify(S));delete snap.archive;delete snap.jagerLive;if(snap.fk)snap.fk.allPub=true;
 S.archive=(S.archive||[]).filter(a=>a.year!==yr).concat({year:yr,at:Date.now(),state:snap}).sort((a,b)=>b.year-a.year);
 S.matches=[];delete S.sched;delete S.jagerLive;S.jx=[];S.fk.scores={};S.fk.adj=[];S.warns=[];ui.openMatch=null;
 const d=new Date(startAt());d.setFullYear(d.getFullYear()+1);const pad=n=>String(n).padStart(2,"0");S.settings.start=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -992,6 +1033,9 @@ case"adjClock":{if(!m||m.status!=="live")break;const d=+el.dataset.d,down=plenMs
 case"swMode":if(SW.running)break;SW.mode=el.dataset.m;SW.ms=0;swSave();render();break;
 case"swPreset":if(SW.running)break;SW.down=+el.dataset.v*1000;SW.ms=0;swSave();render();break;
 case"swGo":if(SW.running){SW.ms=swEl();SW.running=false}else{if(SW.mode==="down"&&swShown()===0)SW.ms=0;SW.since=Date.now();SW.running=true;try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}wake()}swSave();render();break;
+case"fkPub":{const e=S.fk.events.find(x=>x.id===el.dataset.id);if(!e)break;e.pub=e.pub===false?true:false;save();render();toast(e.pub?e.name+" är publicerad":e.name+" är dold för deltagarna");break}
+case"fkPubAll":for(const e of S.fk.events)e.pub=true;save();render();toast("Alla grenar är publicerade");break;
+case"fkSW":{const tid=el.dataset.t,e=S.fk.events.find(x=>x.id===el.dataset.ev);if(!e)break;const lap=SW.laps.slice().reverse().find(l=>l.who&&player(l.who)?.t.id===tid);const ms=lap?lap.t:SW.mode==="up"?swEl():0;if(!ms){toast("Ingen tid i stoppuret för "+(team(tid)?.name||"laget"));break}(S.fk.scores[e.id]??={})[tid]=Math.floor(ms/100)/10;save();render();toast((team(tid)?.name||"")+": "+fmtSec(S.fk.scores[e.id][tid]));break}
 case"swLap":{if(!SW.running&&!swEl()){toast("Starta klockan först");break}const w=$("#swWho")?.value||"";SW.laps.push({id:uid(),t:swEl(),who:w});swSave();render();toast(fmtT(swEl())+(w?" "+pname(w):""));break}
 case"swReset":SW.running=false;SW.ms=0;swSave();render();break;
 case"swDel":SW.laps=SW.laps.filter(l=>l.id!==id);swSave();render();break;
@@ -1041,7 +1085,7 @@ if(k==="addPlayer"){const n=$("#pn-"+id).value.trim();if(!n)return;team(id).play
 if(k==="newMatch"){const h=$("#mh").value,a=$("#ma").value;if(h===a){toast("Välj två olika lag");return}if(curMatch()){toast("En match pågår redan");return}
 startMatch(h,a);ui.pair=null;toast("Nedsläpp!")}
 if(k==="mkSched"){makeSchedule($("#schFmt").value,+$("#schMeet").value||1);toast("Spelschemat är klart!")}
-if(k==="addFk"){const v=$("#newFk").value.trim();if(!v)return;S.fk.events.push({id:uid(),name:v})}
+if(k==="addFk"){const v=$("#newFk").value.trim();if(!v)return;const nid=uid(),ty=$("#newFkType").value;S.fk.events.push({id:nid,name:v,type:ty,pub:false});if(ty!=="pts")(ui.sec||(ui.sec={}))["fk-"+nid]=true}
 if(k==="addAdj"){const sg=+(ev.submitter?.dataset.sign||1),p=Math.abs(+$("#ap-"+id).value)*sg;if(!p){toast("Skriv antal poäng först");return}S.fk.adj.push({id:uid(),team:id,pts:p,note:$("#an-"+id).value.trim()||"Justering"})}
 save();render();
 });
@@ -1055,7 +1099,15 @@ if(k==="teamName"){const v=el.value.trim();if(v)team(el.dataset.id).name=v;else{
 if(k==="pName"||k==="pNr"){const x=player(el.dataset.id);if(!x)return;const v=el.value.trim();if(k==="pName"){if(!v){el.value=x.p.name;return}x.p.name=v}else x.p.nr=v}
 if(k==="period"&&m){m.period=el.value;m.pStart=elapsed(m);save();render();return}
 if(k==="fkName"){const e=S.fk.events.find(x=>x.id===el.dataset.id);if(e&&el.value.trim())e.name=el.value.trim()}
-if(k==="fkScore"){(S.fk.scores[el.dataset.ev]??={})[el.dataset.t]=el.value===""?"":+el.value;save();return}
+if(k==="fkScore"){const e=S.fk.events.find(x=>x.id===el.dataset.ev);if(!e)return;const c=fkCfg(e),raw=el.value.trim();const v=raw===""?"":c.t==="time"?parseSec(raw):(isFinite(+raw.replace(",","."))?+raw.replace(",","."):null);
+if(v===null){toast(c.t==="time"?"Skriv tiden som 1:23,4 eller 83,4":"Skriv ett tal");return}
+(S.fk.scores[e.id]??={})[el.dataset.t]=v;if(c.t==="time")el.value=fmtSec(v).replace(" s","");save();
+const R=fkCalc(e);for(const t of S.teams){const x=$("#fp-"+e.id+"-"+t.id);if(x)x.innerHTML=fkPtsCell(R,t.id)}return}
+if(k==="fkHideTot"){S.fk.hideTot=!el.checked;toast(el.checked?"Totalställningen visas för deltagarna":"Totalställningen är dold för deltagarna");save();render();return}
+if(k==="fkCfg"){const e=S.fk.events.find(x=>x.id===el.dataset.id);if(!e)return;const kk=el.dataset.k;
+if(kk==="type"){if(Object.values(S.fk.scores[e.id]||{}).some(fkHas)&&(e.type||"pts")!==el.value)toast("Kolla resultaten: de räknas nu som "+FKT[el.value].toLowerCase());e.type=el.value;delete e.how;delete e.unit;delete e.better}
+else if(kk==="per")e.per=+String(el.value).replace(",",".")||0;else e[kk]=el.value.trim();
+(ui.sec||(ui.sec={}))["fk-"+e.id]=true;save();render();return}
 if(k==="set")S.settings[el.dataset.k]=+el.value||0;
 if(k==="setb")S.settings[el.dataset.k]=el.checked;
 if(k==="setStart"){if(el.value){S.settings.start=el.value;toast("Nedsläpp: "+new Date(Date.parse(el.value)).toLocaleString("sv-SE",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"}))}}
