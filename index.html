@@ -2307,13 +2307,6 @@ function renderStats(){
     body.append(clr,note);
   }
 }
-// scoreboard extras: this leg's 3-dart average and the last completed visit
-function legLine(p){
-  const v=(p.st&&p.st.vis||[]).filter(x=>x[0]===(G.legNo||1));
-  if(!v.length)return "";
-  const d=v.reduce((a,x)=>a+x[2],0),last=v[v.length-1];
-  return '<span>Leg '+(d?(v.reduce((a,x)=>a+x[1],0)/d*3).toFixed(1):"–")+'</span><span>Senast '+(last[3]?"bust":last[1])+'</span>';
-}
 // match tab, below the totals: one row per leg and each player's spread of visit scores
 const BUCKETS=[["0–39",0,39],["40–59",40,59],["60–99",60,99],["100–139",100,139],["140–179",140,179],["180",180,180]];
 function matchDetails(body){
@@ -2547,7 +2540,7 @@ function render(){
     const tally=G.fmt.sets>1?'<span class="tally">Set '+p.sets+' · Leg '+p.legs+'</span>':'<span class="tally">Legs '+p.legs+'</span>';
     el.title="Tryck för att ändra namn eller bild";
     el.innerHTML='<div class="nm"><span class="who"><span class="av"></span><span class="pn"></span></span>'+(i===G.cur&&G.winner===null?'<span class="dot" title="Kastar"></span>':"")+'</div>'+
-      '<div class="sc">'+p.score+'</div><div class="st">'+tally+'<span>Snitt '+avg+'</span>'+legLine(p)+(G.dbl&&p.st&&p.st.coTry?'<span>Dubbel '+Math.round(p.st.coHit/p.st.coTry*100)+'% ('+p.st.coHit+'/'+p.st.coTry+')</span>':'')+(p.st&&p.st.c180?'<span>180 ×'+p.st.c180+'</span>':'')+'</div>'+coLine(p,i);
+      '<div class="sc">'+p.score+'</div><div class="st">'+tally+'<span>Snitt '+avg+'</span>'+(G.dbl&&p.st&&p.st.coTry?'<span>Dubbel '+Math.round(p.st.coHit/p.st.coTry*100)+'% ('+p.st.coHit+'/'+p.st.coTry+')</span>':'')+(p.st&&p.st.c180?'<span>180 ×'+p.st.c180+'</span>':'')+'</div>'+coLine(p,i);
     el.querySelector(".pn").textContent=p.name;
     fillAv(el.querySelector(".av"),p.name,profiles()[p.name]);
     el.addEventListener("click",()=>openEdit(i));
@@ -4630,8 +4623,7 @@ const iconNote=(function(){
    Small fixes get no entry, so no pop-up. Newest first. ---------- */
 const NEWS=[
   {v:"2.22.0",items:[
-    "Mer statistik i X01: snitt i aktuellt leg och senaste rundan syns direkt vid spelaren.",
-    "Statistiken för matchen visar nu leg för leg (snitt, pilar och utgång) och hur dina rundor fördelar sig från 0–39 upp till 180.",
+    "Statistik-knappen visar nu matchen leg för leg (snitt, pilar och utgång) och hur dina rundor fördelar sig från 0–39 upp till 180.",
     "Nya siffror: 60+, högsta runda, pilar per vunnet leg och antal bust. Under Spelare syns snittet för de senaste 5 matcherna."
   ]},
   {v:"2.21.0",items:[
