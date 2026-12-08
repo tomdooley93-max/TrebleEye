@@ -682,6 +682,9 @@ html.cupbig .queue{font-size:min(1.15cqw,2.05cqh)}
   html:not(.cupbig) .champov{position:static;padding:16px;border-radius:var(--r);border:1px solid var(--acc)}
   html:not(.cupbig) .champov .cl{width:min(60vw,220px)}html:not(.cupbig) .champov .t{font-size:40px}html:not(.cupbig) .champov .n{font-size:44px}html:not(.cupbig) .champov .s{font-size:14px}html:not(.cupbig) .champov .h{font-size:12px}
 }
+.msg .starter{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font-size:14px}
+.msg .starter span{color:var(--mut);margin-right:4px}
+.msg .starter button{min-height:40px;padding:6px 12px}
 .cupst td{font-size:20px}.cupst td.n{font-family:var(--f-body);font-size:15px;font-weight:600;color:var(--fg)}
 .cupst tr[data-n]{cursor:pointer}.cupst tr[data-n]:hover td{background:var(--panel2)}
 #cupCardQR{background:#fff;border-radius:var(--r);padding:8px;width:220px;max-width:100%;box-sizing:border-box}
@@ -719,7 +722,7 @@ html.cupbig .queue{font-size:min(1.15cqw,2.05cqh)}
     <header class="home-head">
       <h1 class="logo"><img src="icons/wordmark.webp" alt="TrebleEye" width="980" height="556"></h1>
       <div class="byline">by T.Henriksson</div>
-      <div class="meta"><span id="appVer">v2.23.0</span></div>
+      <div class="meta"><span id="appVer">v2.24.0</span></div>
     </header>
     <div class="home">
       <button class="pri big" id="btnSettings">Nytt spel</button>
@@ -1035,13 +1038,16 @@ html.cupbig .queue{font-size:min(1.15cqw,2.05cqh)}
         <select id="selN"><option>1</option><option selected>2</option><option>3</option><option>4</option></select>
       </label>
       <label class="opt-x01">Legs
-        <select id="selLegs"><option value="1">1 leg</option><option value="3">Bäst av 3</option><option value="5" selected>Bäst av 5</option><option value="7">Bäst av 7</option><option value="9">Bäst av 9</option><option value="11">Bäst av 11</option></select>
+        <select id="selLegs"><option value="1">1 leg</option><option value="3">Bäst av 3</option><option value="5" selected>Bäst av 5</option><option value="7">Bäst av 7</option><option value="9">Bäst av 9</option><option value="11">Bäst av 11</option><option value="99">Fritt antal (spela tills ni avslutar)</option></select>
       </label>
       <label class="opt-x01">Sets
         <select id="selSets"><option value="0" selected>Inga sets</option><option value="3">Bäst av 3 sets</option><option value="5">Bäst av 5 sets</option><option value="7">Bäst av 7 sets</option></select>
       </label>
+      <label class="opt-x01">Börjar första leget
+        <select id="selFirst"></select>
+      </label>
       <label class="opt-x01">Max pilar per leg
-        <select id="selMaxDarts"><option value="0" selected>Ingen gräns</option><option value="15">15 pilar</option><option value="18">18 pilar</option><option value="21">21 pilar</option><option value="24">24 pilar</option><option value="30">30 pilar</option><option value="45">45 pilar</option></select>
+        <select id="selMaxDarts"><option value="0" selected>Ingen gräns</option><option value="15">15 pilar</option><option value="16">16 pilar</option><option value="17">17 pilar</option><option value="18">18 pilar</option><option value="19">19 pilar</option><option value="20">20 pilar</option><option value="21">21 pilar</option><option value="22">22 pilar</option><option value="23">23 pilar</option><option value="24">24 pilar</option><option value="25">25 pilar</option><option value="26">26 pilar</option><option value="27">27 pilar</option><option value="28">28 pilar</option><option value="29">29 pilar</option><option value="30">30 pilar</option><option value="31">31 pilar</option><option value="32">32 pilar</option><option value="33">33 pilar</option><option value="34">34 pilar</option><option value="35">35 pilar</option><option value="36">36 pilar</option><option value="37">37 pilar</option><option value="38">38 pilar</option><option value="39">39 pilar</option><option value="40">40 pilar</option><option value="41">41 pilar</option><option value="42">42 pilar</option><option value="43">43 pilar</option><option value="44">44 pilar</option><option value="45">45 pilar</option></select>
       </label>
       <label class="ck opt-x01"><input type="checkbox" id="chkDbl" checked> Dubbel ut (avsluta på dubbel eller bull)</label>
     </div>
@@ -1360,8 +1366,9 @@ function newGame(cfg){
   if(sess.role!=="client"&&!cfg.silent)usage.ev("spel/"+(cfg.mode||"x01"));
   if(cfg.mode&&cfg.mode!=="x01"){newModeGame(cfg);return;}
   const fmt={legs:cfg.fmt&&cfg.fmt.legs||1,sets:cfg.fmt&&cfg.fmt.sets||0};
+  const first=Number.isInteger(cfg.first)&&cfg.first>0&&cfg.first<cfg.names.length?cfg.first:0;
   G={mode:"x01",id:Date.now().toString(36),date:new Date().toISOString(),start:cfg.start,dbl:cfg.dbl,fmt,sdAt:cfg.sdAt||0,sd:null,
-     legNo:1,legLog:[],legStarter:0,setStarter:0,cur:0,winner:null,matchWinner:null,setWon:false,log:[],
+     legNo:1,legLog:[],legStarter:first,setStarter:first,cur:first,winner:null,matchWinner:null,setWon:false,log:[],
      players:cfg.names.map(n=>({name:n,score:cfg.start,pts:0,darts:0,legs:0,sets:0,legDarts:0,st:newStats()}))};
   G.turn=newTurn(cfg.start,0);undo=[];save();render();
 }
@@ -1477,10 +1484,19 @@ function nextPlayer(){
   G.turn=newTurn(q.score,q.legDarts);
   save();render();cam.onNewTurn();caller.turnStart();
 }
+// who throws first in the next leg: picked after the leg, otherwise the usual rotation
+const rotStarter=()=>((G.setWon?G.setStarter:G.legStarter)+1)%G.players.length;
+const nextStarter=()=>G.nextStarter!=null&&G.players[G.nextStarter]?G.nextStarter:rotStarter();
+function pickStarter(i){
+  if(sess.role==="client"){sess.send({a:"starter",i});return;}
+  if(!G||G.mode!=="x01"||G.winner===null||G.matchWinner!==null||!G.players[i])return;
+  G.nextStarter=i;save();render();
+}
 function newLeg(){
   snap();
-  if(G.setWon){G.players.forEach(p=>{p.legs=0;});G.setStarter=(G.setStarter+1)%G.players.length;G.legStarter=G.setStarter;}
-  else G.legStarter=(G.legStarter+1)%G.players.length;
+  const st=nextStarter();delete G.nextStarter;
+  if(G.setWon){G.players.forEach(p=>{p.legs=0;});G.setStarter=st;G.legStarter=st;}
+  else G.legStarter=st;
   G.players.forEach(p=>{p.score=G.start;p.legDarts=0;});
   G.legNo=(G.legNo||1)+1;
   G.cur=G.legStarter;G.winner=null;G.setWon=false;G.sd=null;
@@ -1917,6 +1933,7 @@ function saveEdit(){
 
 function fmtText(f){
   if(!f)return "1 leg";
+  if(f.legs>=99)return "fritt antal legs";
   return (f.sets>1?"bäst av "+f.sets+" sets à ":"")+(f.legs>1?"bäst av "+f.legs+" legs":"1 leg");
 }
 function rematch(){
@@ -2525,6 +2542,11 @@ function endGame(){
   // only the host ends the match; a connected device just leaves the match screen
   if(sess.role==="client"){showScreen("home");return;}
   clearTimeout(advanceT);
+  // free number of legs: the match only ends here, so save it with the player on most legs as winner
+  if(G&&G.mode==="x01"&&G.fmt&&G.fmt.legs>=99&&G.matchWinner==null&&(G.legLog||[]).length){
+    let w=0;G.players.forEach((p,i)=>{if(p.legs>G.players[w].legs)w=i;});
+    G.matchWinner=w;saveHistory();G.matchWinner=null;
+  }
   G.ended=true;
   undo=[];save();showScreen("home");
 }
@@ -2561,7 +2583,13 @@ function render(){
   sl.appendChild(sum);
   const m=$("msg");m.className="msg";m.textContent="";
   if(G.matchWinner!==null){m.className="msg win";m.textContent=G.players[G.matchWinner].name+" vinner matchen! Se statistiken eller tryck Revansch.";}
-  else if(G.winner!==null){m.className="msg win";m.textContent=G.players[G.winner].name+(G.setWon?" vinner setet! Tryck Nästa set.":" vinner leget! Tryck Nästa leg.");}
+  else if(G.winner!==null){m.className="msg win";m.textContent=G.players[G.winner].name+(G.setWon?" vinner setet! Tryck Nästa set.":" vinner leget! Tryck Nästa leg.");
+    if(!G.cup&&G.players.length>1){
+      const ns=nextStarter(),box=document.createElement("div");box.className="starter";
+      box.innerHTML='<span>Börjar nästa '+(G.setWon?"set":"leg")+':</span>';
+      G.players.forEach((x,i)=>{const b=document.createElement("button");b.textContent=x.name;b.setAttribute("aria-pressed",String(i===ns));if(i===ns)b.className="pri";b.addEventListener("click",()=>pickStarter(i));box.appendChild(b);});
+      m.appendChild(box);
+    }}
   else if(G.sd){m.className="msg win";m.textContent="Sudden death"+(G.sd.r>1?" (runda "+G.sd.r+")":"")+": högst på 3 pilar vinner leget. "+G.players.map((x,i)=>x.name+" "+(G.sd.s[i]==null?"–":G.sd.s[i])).join(" · ");}
   else if(t.bust){m.className="msg bust";m.textContent="Bust – poängen återställs till "+t.start+".";}
   else{
@@ -3461,6 +3489,7 @@ const sess=(function(){
       addDart(dart(m.d.m,m.d.n),Array.isArray(m.pos)?m.pos:null);
     else if(m.a==="undo")doUndo();
     else if(m.a==="next")nextPlayer();
+    else if(m.a==="starter"&&Number.isInteger(m.i))pickStarter(m.i);
     else if(m.a==="rematch"){if(G.matchWinner!=null)rematch();}
     // only the host may end or replace a running match
     else if(m.a==="end"){}
@@ -3472,8 +3501,8 @@ const sess=(function(){
         newGame({mode:m.cfg.mode,range:CO_RANGES[m.cfg.range]?m.cfg.range:"61-100",rounds:[5,10,20].includes(m.cfg.rounds)?m.cfg.rounds:10,lives:[3,5].includes(m.cfg.lives)?m.cfg.lives:3,pick:m.cfg.pick==="throw"?"throw":"random",team:!!m.cfg.team,names:m.cfg.names.slice(0,4).map(n=>String(n).slice(0,24))});
         cam.onNewTurn();caller.gameOn();return;
       }
-      const f=m.cfg.fmt||{},legs=[1,3,5,7,9,11].includes(f.legs)?f.legs:1,sets=[0,3,5,7].includes(f.sets)?f.sets:0;
-      newGame({start:[301,501,701].includes(m.cfg.start)?m.cfg.start:501,dbl:!!m.cfg.dbl,fmt:{legs,sets},sdAt:[15,18,21,24,30,45].includes(m.cfg.sdAt)?m.cfg.sdAt:0,names:m.cfg.names.slice(0,4).map(n=>String(n).slice(0,24))});
+      const f=m.cfg.fmt||{},legs=[1,3,5,7,9,11,99].includes(f.legs)?f.legs:1,sets=[0,3,5,7].includes(f.sets)?f.sets:0;
+      newGame({start:[301,501,701].includes(m.cfg.start)?m.cfg.start:501,dbl:!!m.cfg.dbl,fmt:{legs,sets},first:m.cfg.first|0,sdAt:Number.isInteger(m.cfg.sdAt)&&m.cfg.sdAt>=15&&m.cfg.sdAt<=45?m.cfg.sdAt:0,names:m.cfg.names.slice(0,4).map(n=>String(n).slice(0,24))});
       cam.onNewTurn();caller.gameOn();
     }
     else if(m.a==="rename"&&G.players[m.i]){
@@ -4627,6 +4656,11 @@ const iconNote=(function(){
 /* ---------- "Nytt i den här uppdateringen": shown once per version that has an entry here.
    Small fixes get no entry, so no pop-up. Newest first. ---------- */
 const NEWS=[
+  {v:"2.24.0",items:[
+    "Max pilar per leg väljs nu fritt mellan 15 och 45.",
+    "Välj vem som börjar första leget, och efter varje leg vem som börjar nästa. Annars turas ni om som vanligt.",
+    "X01 kan spelas med fritt antal legs: spela leg efter leg tills ni trycker Avsluta."
+  ]},
   {v:"2.23.0",items:[
     "Statistik-knappen visar nu matchen leg för leg (snitt, pilar och utgång) och hur dina rundor fördelar sig från 0–39 upp till 180.",
     "Nya siffror: 60+, högsta runda, pilar per vunnet leg och antal bust. Under Spelare syns snittet för de senaste 5 matcherna.",
@@ -4856,7 +4890,15 @@ function buildNames(){
     inp.value=old[i]||(G&&G.players[i]?G.players[i].name:"Spelare "+(i+1));
     l.appendChild(inp);box.appendChild(l);
   }
+  fillFirst();
 }
+// "who starts the first leg" follows the names typed in the setup
+function fillFirst(){
+  const sel=$("selFirst"),n=+$("selN").value,was=+sel.value||0;sel.innerHTML="";
+  for(let i=0;i<n;i++){const o=document.createElement("option");o.value=String(i);o.textContent=(($("name"+i)||{}).value||"").trim()||"Spelare "+(i+1);sel.appendChild(o);}
+  sel.value=String(was<n?was:0);
+}
+$("names").addEventListener("input",fillFirst);
 $("btnSettings").addEventListener("click",()=>{buildNames();showScreen("setup");});
 $("btnBackSetup").addEventListener("click",()=>showScreen("home"));
 $("btnResume").addEventListener("click",()=>showScreen("game"));
@@ -4941,7 +4983,7 @@ $("btnStart").addEventListener("click",()=>{
   const n=+$("selN").value,names=[];
   for(let i=0;i<n;i++)names.push(($("name"+i).value||"").trim()||"Spelare "+(i+1));
   const mode=$("selMode").value;
-  const cfg=mode==="x01"?{mode,start:+$("selStart").value,dbl:$("chkDbl").checked,sdAt:+$("selMaxDarts").value||0,names,fmt:{legs:+$("selLegs").value,sets:+$("selSets").value}}
+  const cfg=mode==="x01"?{mode,start:+$("selStart").value,dbl:$("chkDbl").checked,sdAt:+$("selMaxDarts").value||0,first:+$("selFirst").value||0,names,fmt:{legs:+$("selLegs").value,sets:+$("selSets").value}}
     :{mode,names,range:$("selRange").value,rounds:+$("selRounds").value,lives:+$("selLives").value,pick:$("selPick").value,team:mode==="c170"&&n>1&&$("selTeam").value==="1"};
   // a connected device starts the new match on the host, so everyone in the session follows (asks once if a match is running)
   const sb=$("btnStart");
