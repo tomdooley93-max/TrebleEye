@@ -2536,11 +2536,10 @@ function render(){
   G.players.forEach((p,i)=>{
     const el=document.createElement("div");
     el.className="pl"+(i===G.cur&&G.winner===null?" on":"")+(G.winner===i||G.matchWinner===i?" won":"");
-    const avg=p.st&&p.st.darts?(p.st.pts/p.st.darts*3).toFixed(1):"–";
     const tally=G.fmt.sets>1?'<span class="tally">Set '+p.sets+' · Leg '+p.legs+'</span>':'<span class="tally">Legs '+p.legs+'</span>';
     el.title="Tryck för att ändra namn eller bild";
     el.innerHTML='<div class="nm"><span class="who"><span class="av"></span><span class="pn"></span></span>'+(i===G.cur&&G.winner===null?'<span class="dot" title="Kastar"></span>':"")+'</div>'+
-      '<div class="sc">'+p.score+'</div><div class="st">'+tally+'<span>Snitt '+avg+'</span>'+(G.dbl&&p.st&&p.st.coTry?'<span>Dubbel '+Math.round(p.st.coHit/p.st.coTry*100)+'% ('+p.st.coHit+'/'+p.st.coTry+')</span>':'')+(p.st&&p.st.c180?'<span>180 ×'+p.st.c180+'</span>':'')+'</div>'+coLine(p,i);
+      '<div class="sc">'+p.score+'</div><div class="st">'+tally+'</div>'+coLine(p,i);
     el.querySelector(".pn").textContent=p.name;
     fillAv(el.querySelector(".av"),p.name,profiles()[p.name]);
     el.addEventListener("click",()=>openEdit(i));
