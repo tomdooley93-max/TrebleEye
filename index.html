@@ -712,7 +712,7 @@ html.cupbig .queue{font-size:min(1.15cqw,2.05cqh)}
     <header class="home-head">
       <h1 class="logo"><img src="icons/wordmark.webp" alt="TrebleEye" width="980" height="556"></h1>
       <div class="byline">by T.Henriksson</div>
-      <div class="meta"><span id="appVer">v2.21.1</span></div>
+      <div class="meta"><span id="appVer">v2.22.0</span></div>
     </header>
     <div class="home">
       <button class="pri big" id="btnSettings">Nytt spel</button>
@@ -1032,6 +1032,9 @@ html.cupbig .queue{font-size:min(1.15cqw,2.05cqh)}
       </label>
       <label class="opt-x01">Sets
         <select id="selSets"><option value="0" selected>Inga sets</option><option value="3">Bäst av 3 sets</option><option value="5">Bäst av 5 sets</option><option value="7">Bäst av 7 sets</option></select>
+      </label>
+      <label class="opt-x01">Max pilar per leg
+        <select id="selMaxDarts"><option value="0" selected>Ingen gräns</option><option value="15">15 pilar</option><option value="18">18 pilar</option><option value="21">21 pilar</option><option value="24">24 pilar</option><option value="30">30 pilar</option><option value="45">45 pilar</option></select>
       </label>
       <label class="ck opt-x01"><input type="checkbox" id="chkDbl" checked> Dubbel ut (avsluta på dubbel eller bull)</label>
     </div>
@@ -2483,7 +2486,7 @@ function closeSheets(){["newsNote","iconNote","editPl","voiceAdmin","adminTools"
 function render(){
   if(G.mode!=="x01"){renderMode();renderGfx();return;}
   $("modeBox").hidden=true;
-  $("gameMeta").textContent=(G.cup?"Bana "+G.cup.board+(G.cup.round?" · "+G.cup.round:"")+" · ":"")+G.start+" · "+(G.dbl?"dubbel ut":"rak ut")+" · "+fmtText(G.fmt);
+  $("gameMeta").textContent=(G.cup?"Bana "+G.cup.board+(G.cup.round?" · "+G.cup.round:"")+" · ":"")+G.start+" · "+(G.dbl?"dubbel ut":"rak ut")+" · "+fmtText(G.fmt)+(G.sdAt&&!G.cup?" · max "+G.sdAt+" pilar":"");
   const pl=$("players");pl.innerHTML="";
   G.players.forEach((p,i)=>{
     const el=document.createElement("div");
@@ -3413,14 +3416,16 @@ const sess=(function(){
     else if(m.a==="rematch"){if(G.matchWinner!=null)rematch();}
     // only the host may end or replace a running match
     else if(m.a==="end"){}
-    else if(m.a==="newgame"&&matchRunning()){}
+    // a new game from a connected device; a running match is only replaced when that device confirmed it
+    else if(m.a==="newgame"&&(G&&G.cup||matchRunning()&&!m.force)){}
     else if(m.a==="newgame"&&m.cfg&&Array.isArray(m.cfg.names)){
+      if(!tv.on&&curScreen!=="game")showScreen("game");
       if(["cricket","atc","checkout","bobs27","killer","c170"].includes(m.cfg.mode)){
         newGame({mode:m.cfg.mode,range:CO_RANGES[m.cfg.range]?m.cfg.range:"61-100",rounds:[5,10,20].includes(m.cfg.rounds)?m.cfg.rounds:10,lives:[3,5].includes(m.cfg.lives)?m.cfg.lives:3,pick:m.cfg.pick==="throw"?"throw":"random",team:!!m.cfg.team,names:m.cfg.names.slice(0,4).map(n=>String(n).slice(0,24))});
         cam.onNewTurn();caller.gameOn();return;
       }
       const f=m.cfg.fmt||{},legs=[1,3,5,7,9,11].includes(f.legs)?f.legs:1,sets=[0,3,5,7].includes(f.sets)?f.sets:0;
-      newGame({start:[301,501,701].includes(m.cfg.start)?m.cfg.start:501,dbl:!!m.cfg.dbl,fmt:{legs,sets},names:m.cfg.names.slice(0,4).map(n=>String(n).slice(0,24))});
+      newGame({start:[301,501,701].includes(m.cfg.start)?m.cfg.start:501,dbl:!!m.cfg.dbl,fmt:{legs,sets},sdAt:[15,18,21,24,30,45].includes(m.cfg.sdAt)?m.cfg.sdAt:0,names:m.cfg.names.slice(0,4).map(n=>String(n).slice(0,24))});
       cam.onNewTurn();caller.gameOn();
     }
     else if(m.a==="rename"&&G.players[m.i]){
@@ -4574,6 +4579,10 @@ const iconNote=(function(){
 /* ---------- "Nytt i den här uppdateringen": shown once per version that has an entry here.
    Small fixes get no entry, so no pop-up. Newest first. ---------- */
 const NEWS=[
+  {v:"2.22.0",items:[
+    "I en delad session kan alla anslutna enheter starta nytt spel och byta spelläge. Matchen startar för alla i sessionen.",
+    "X01: ny inställning Max pilar per leg. När alla kastat sina pilar avgörs leget med sudden death."
+  ]},
   {v:"2.21.0",items:[
     "Tre missar i samma besök ger ett hånljud och en animation som retar den som kastade.",
     "Killer: är du killer när varvet är slut och någon annan står kvar på 0 streck vinner du omgången."
@@ -4838,7 +4847,7 @@ $("stTabList").addEventListener("click",()=>openStats("list"));
 $("btnCancel").addEventListener("click",()=>showScreen("home"));
 $("selN").addEventListener("change",()=>{buildNames();modeOpts();});
 const MODE_HELP={
-  x01:"Räkna ner till noll. Med dubbel ut måste sista pilen vara en dubbel eller bull.",
+  x01:"Räkna ner till noll. Med dubbel ut måste sista pilen vara en dubbel eller bull. Med max pilar per leg avgörs leget med sudden death (högst poäng på 3 pilar) när alla kastat sina pilar.",
   cricket:"Stäng 15–20 och bull med tre träffar var (dubbel = 2, trippel = 3). Fler träffar på en stängd siffra ger poäng tills motståndarna stänger den. Den som stänger allt och har minst lika många poäng vinner.",
   atc:"Träffa 1 till 20 i tur och ordning och sist bull. Alla delar av siffran räknas. Först runt vinner.",
   checkout:"Varje runda får ett slumpat utgångsmål. Du har tre pilar på dig att gå ut med en dubbel. Appen visar proffsvägen.",
@@ -4879,14 +4888,16 @@ $("btnStart").addEventListener("click",()=>{
   const n=+$("selN").value,names=[];
   for(let i=0;i<n;i++)names.push(($("name"+i).value||"").trim()||"Spelare "+(i+1));
   const mode=$("selMode").value;
-  const cfg=mode==="x01"?{mode,start:+$("selStart").value,dbl:$("chkDbl").checked,names,fmt:{legs:+$("selLegs").value,sets:+$("selSets").value}}
+  const cfg=mode==="x01"?{mode,start:+$("selStart").value,dbl:$("chkDbl").checked,sdAt:+$("selMaxDarts").value||0,names,fmt:{legs:+$("selLegs").value,sets:+$("selSets").value}}
     :{mode,names,range:$("selRange").value,rounds:+$("selRounds").value,lives:+$("selLives").value,pick:$("selPick").value,team:mode==="c170"&&n>1&&$("selTeam").value==="1"};
-  // a connected device that starts its own match leaves the session first (asks once, then the second tap goes)
+  // a connected device starts the new match on the host, so everyone in the session follows (asks once if a match is running)
   const sb=$("btnStart");
   if(sess.role==="client"){
-    if(!sb.dataset.sure){sb.dataset.sure="1";sb.textContent="Lämna sessionen och starta";$("modeHelp").textContent="Du är ansluten till värdens session. För att starta en egen match kopplas den här enheten bort från sessionen.";
+    if(matchRunning()&&!sb.dataset.sure){sb.dataset.sure="1";sb.textContent="Avbryt matchen och starta";$("modeHelp").textContent="En match pågår i sessionen. Tryck igen för att avbryta den och starta det nya spelet för alla.";
       clearTimeout(sb.t);sb.t=setTimeout(()=>{delete sb.dataset.sure;sb.textContent="Starta spel";modeOpts();},6000);return;}
-    sess.leave();
+    delete sb.dataset.sure;clearTimeout(sb.t);sb.textContent="Starta spel";
+    if(sess.send({a:"newgame",cfg,force:true})){showScreen("game");}
+    return;
   }
   delete sb.dataset.sure;clearTimeout(sb.t);sb.textContent="Starta spel";
   showScreen("game");
