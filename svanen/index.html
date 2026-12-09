@@ -847,11 +847,11 @@ h+=sec("jager","Jäger-paus",`${s.autoJager?`slumpas efter ${s.jMin}–${s.jMax}
 `${row("Slumpa fram under matcherna",`<input type="checkbox" id="s-aj" ${s.autoJager?"checked":""} data-change="setb" data-k="autoJager" style="width:24px;height:24px;flex:none">`)}
 ${s.autoJager?row("Tidigast efter (min matchtid)",num("s-jmin","jMin",s.jMin,0))+row("Senast efter (min)",num("s-jmax","jMax",s.jMax,0)):""}
 ${vSnd()}`,false);
-h+=sec("share","Dela resultatlistan","QR-kod, utskrift och länk",
+h+=sec("share","Dela resultatlistan","QR-kod och länk",
 `<div class="qr">${qrSvg(publicUrl())}</div>
 <p style="margin:0;font-weight:700;overflow-wrap:anywhere;text-align:center">${esc(publicUrl())}</p>
 <p class="muted" style="margin:0;text-align:center">Deltagarna ser ställningen live men kan inte ändra något.</p>
-<div class="row" style="justify-content:center"><button class="btn primary" data-act="printSign">Skriv ut QR-skylt</button><button class="btn" data-act="copyUrl">Kopiera länken</button><a class="btn" href="${esc(publicUrl())}" target="_blank" rel="noopener">Öppna</a></div>`,false);
+<div class="row" style="justify-content:center"><button class="btn primary" data-act="copyUrl">Kopiera länken</button></div>`,false);
 h+=sec("login","Inloggning","Byt kod eller logga ut",
 `<form class="row" data-form="newPin" style="flex-wrap:nowrap"><input type="text" id="newPin" placeholder="Ny kod (minst 6 tecken)" autocomplete="off" style="flex:1"><button class="btn">Byt kod</button></form>
 <p class="muted" style="margin:0">Gäller för alla i tävlingsledningen. Andra inloggade enheter loggas ut när de sparar nästa gång.</p>
