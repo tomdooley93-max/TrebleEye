@@ -1198,7 +1198,7 @@ return`<p class="muted" style="margin-top:0">${since?`Räknat sedan ${since}. `:
 ${Object.keys(d.tabs||{}).length?`<h3 style="margin:18px 0 4px">Flikar i sekretariatet (öppningar)</h3>${bars(d.tabs,{lag:"Lag",match:"Match",femkamp:"Femkamp",tabell:"Tabell",mer:"Mer"})}`:""}
 <p class="muted" style="font-size:12px;margin-top:16px">Din enhet räknas inte medan statistikkoden är sparad här.</p>
 <div class="row" style="justify-content:space-between;margin-top:12px"><button class="btn small" id="stOut">Glöm koden här</button><button class="btn primary" id="stR">Uppdatera</button></div>
-<h3 style="margin:28px 0 4px">Nollställ</h3><p class="muted" style="margin:0 0 10px">Raderar alla registrerade besök och börjar räkna från noll. Går inte att ångra.</p>
+<h3 style="margin:28px 0 4px">Nollställ</h3><p class="muted" style="margin:0 0 10px">Börjar räkna från noll. Det går inte att ångra här i appen.</p>
 <button class="btn small ghost danger" data-act="arm" data-do="statsReset">Nollställ statistiken</button>`}
 function resetStats(){rpc("svanen_stats_reset",{p_code:lsGet(OWN)}).then(()=>{toast("Statistiken är nollställd");if($("#layer .stats"))openStats()}).catch(()=>toast("Gick inte att nollställa. Försök igen."))}
 render();hit(isAdmin?ui.tab:null);
