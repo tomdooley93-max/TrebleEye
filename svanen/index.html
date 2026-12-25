@@ -127,6 +127,11 @@ padding:calc(10px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-r
 .stats .sb{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
 padding:14px max(16px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 .stats .sb>div{max-width:688px;margin:0 auto}
+/* Notisvalet */
+.nt{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 14px;min-height:60px;background:var(--ice);border:1px solid var(--line);border-radius:14px;cursor:pointer}
+.nt b,.nt small{display:block}.nt small{color:var(--dim);font-size:14px;margin-top:2px}
+.nt input{width:26px;height:26px;flex:none;margin:0;accent-color:var(--amber)}
+.nt:has(input:checked){border-color:var(--pink);background:var(--ice2)}
 .pick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .pick .col{display:flex;flex-direction:column;gap:6px;min-width:0}
 .pick .col h3{margin:0 0 4px;display:flex;align-items:center;gap:6px}
@@ -477,12 +482,12 @@ set:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
 };
 const TABS=[["lag","Lag",I.lag],["match","Match",I.match],["femkamp","Femkamp",I.fem],["tabell","Tabell",I.tab],["mer","Mer",I.set]];
 function header(){
-if(!isAdmin)return`<span class="brand" style="font-size:16px">Resultat <span class="sw">live</span></span>${S?`<span class="chip"><span class="dot" style="background:${netErr?"var(--red)":"var(--mint)"}"></span>${netErr?"Tappat anslutningen":"Live"}</span>`:""}`;
+if(!isAdmin)return`<span class="brand" style="font-size:16px">Resultat <span class="sw">live</span></span>${S?`<span class="chip" style="margin-left:auto"><span class="dot" style="background:${netErr?"var(--red)":"var(--mint)"}"></span>${netErr?"Tappat anslutningen":"Live"}</span><button class="btn small" data-act="notis">Notiser</button>`:""}`;
 return`<div class="brand">Svanen <span class="sw">Hockey</span> Games<small>Sekretariatet</small></div>${PIN?`<div class="row" style="justify-content:flex-end">${syncChip()}<button class="btn small pink" data-act="jagerNow">Jäger-paus</button></div>`:""}`;
 }
 function render(){
 $("#top").innerHTML=header();
-if(!isAdmin){$("#nav").hidden=true;$("#app").innerHTML=vPublic();document.body.classList.toggle("cdmode",!!$("#cd"));return}
+if(!isAdmin){$("#nav").hidden=true;$("#app").innerHTML=vPublic();document.body.classList.toggle("cdmode",!!$("#cd"));askNotis();return}
 if(!PIN){$("#nav").hidden=true;$("#app").innerHTML=vLogin();return}
 $("#nav").hidden=false;
 $("#tabs").innerHTML=TABS.map(([k,l,ic])=>`<button data-act="tab" data-k="${k}" ${ui.tab===k?'aria-current="page"':""}>${ic}${l}</button>`).join("");
@@ -929,6 +934,9 @@ h+=sec("share","Dela resultatlistan","QR-kod, utskrift och länk",
 <p style="margin:0;font-weight:700;overflow-wrap:anywhere;text-align:center">${esc(publicUrl())}</p>
 <p class="muted" style="margin:0;text-align:center">Deltagarna ser ställningen live men kan inte ändra något.</p>
 <div class="row" style="justify-content:center"><a class="btn primary" href="svanen-guide.pdf" target="_blank" rel="noopener">Skriv ut QR-guide (PDF)</a><button class="btn" data-act="copyUrl">Kopiera länken</button></div>`,false);
+h+=sec("notis","Notiser","Publiken väljer själv vad de vill få",
+`<p class="muted" style="margin:0">Frågan kommer som första steg när nedräkningen är slut. Notiserna skickas av sig själva när ni för protokoll. "Nästa match" skickas när matchen före är slut och kräver ett spelschema.</p>
+<div class="row"><button class="btn" data-act="notis">Välj notiser på den här enheten</button></div>`,false);
 h+=sec("login","Inloggning","Byt kod eller logga ut",
 `<form class="row" data-form="newPin" style="flex-wrap:nowrap"><input type="text" id="newPin" placeholder="Ny kod (minst 6 tecken)" autocomplete="off" style="flex:1"><button class="btn">Byt kod</button></form>
 <p class="muted" style="margin:0">Gäller för alla i tävlingsledningen. Andra inloggade enheter loggas ut när de sparar nästa gång.</p>
@@ -1128,6 +1136,9 @@ case"logout":logout("Utloggad");break;
 case"syncInfo":toast(S.demo?"Exempeldata. Deltagarna ser inget förrän du rensar och lägger in era lag.":{saving:"Sparar till servern…",ok:"Allt är sparat. Deltagarna ser det på resultatlistan inom några sekunder.",offline:"Ingen anslutning. Ändringarna sparas i telefonen och skickas när nätet är tillbaka.",idle:"Ansluter till servern…"}[sync.status]||"");break;
 case"copyUrl":navigator.clipboard?.writeText(publicUrl()).then(()=>toast("Länken är kopierad"),()=>toast(publicUrl()));break;
 case"jagerNow":startJager();break;
+case"notis":openNotis();break;
+case"notisSave":saveNotis(el);break;
+case"notisSkip":if(!lsGet(NT))lsSet(NT,"[]");closeLayer();break;
 case"cer":{const st=cerSteps();if(!st.length){toast("Inga resultat att dela ut priser för än");break}ui.cer={steps:st,i:0,shown:false};drawCer();break}
 case"cerShow":{const c=ui.cer;if(!c||c.rolling||c.shown)break;c.rolling=true;drawCer();const ctx=SND.mode!=="off"?ac():null;if(ctx)drumroll(ctx,1.6);
 sndT=setTimeout(()=>{if(ui.cer!==c)return;c.rolling=false;c.shown=true;drawCer();if(ctx){stopSnd(.05);fanfare(ctx)}const s=c.steps[c.i];confetti(s.place===1?["#ffc23d","#e8283c","#fff","#1d4fa8",s.team?.color||"#fff"]:["#ffc23d","#fff",s.team?.color||"#e8283c"]);if(s.place===1)setTimeout(()=>confetti(["#ffc23d","#e8283c","#fff"]),700)},1600);break}
@@ -1269,6 +1280,51 @@ ${Object.keys(d.tabs||{}).length?`<h3 style="margin:18px 0 4px">Flikar i sekreta
 <h3 style="margin:28px 0 4px">Nollställ</h3><p class="muted" style="margin:0 0 10px">Börjar räkna från noll. Det går inte att ångra här i appen.</p>
 <button class="btn small ghost danger" data-act="arm" data-do="statsReset">Nollställ statistiken</button>`}
 function resetStats(){rpc("svanen_stats_reset",{p_code:lsGet(OWN)}).then(()=>{toast("Statistiken är nollställd");if($("#layer .stats"))openStats()}).catch(()=>toast("Gick inte att nollställa. Försök igen."))}
+/* Valbara notiser. Valen sparas på enheten och i svanen_push_subs, databasen skickar (supabase/functions/svanen-push). */
+const NT=KEY+"-notis",NT_PUB="BNJU4Al8gj2wrlMu7f8ade0zOczvB3Ed1WNoww0cWnU17OAtoLz_mytF8de0KHlpwyja7XLE3FnGnQod3aTpqUI";
+const NTK=[["goal","Varje mål","Vem som gjorde det och ställningen"],["next","Nästa match startar snart","När matchen före är slut"],["start","Nedsläpp","När en match börjar"],["end","Slutresultat","När en match är slut och när mästarna är klara"],["pen","Utvisningar","Vem, hur länge och varför"],["jager","Jäger-paus","Vem som tar en shot"],["fk","Femkampen","När en gren är klar"]];
+const ntSaved=()=>{try{const a=JSON.parse(lsGet(NT)||"null");return Array.isArray(a)?a:null}catch(e){return null}};
+let ntAsked=false;
+function askNotis(){
+if(ntAsked||isAdmin||viewYear||viewMara||!loaded||!S||$("#cd")||lsGet(NT)||$("#layer").innerHTML)return;
+const st=startAt(),now=Date.now();
+if(curMatch()||(now>=st&&now<st+2*864e5)){ntAsked=true;openNotis(true)}
+}
+function openNotis(first){
+const can="serviceWorker"in navigator&&"PushManager"in window&&"Notification"in window,cur=ntSaved(),on=cur||["goal","next","end"];
+const back=`<button class="btn ${can?"ghost":"primary"}" data-act="notisSkip" style="width:100%">${first?(can?"Hoppa över":"Till resultaten"):"Stäng"}</button>`;
+let b;
+if(!can){b=hitOs==="iphone"&&!hitPwa?`<p style="margin-top:0">På iPhone fungerar notiser bara när Svanen ligger på hemskärmen.</p><ol style="padding-left:1.3em;line-height:1.6"><li>Öppna sidan i Safari.</li><li>Tryck på Dela och välj <b>Lägg till på hemskärmen</b>.</li><li>Öppna Svanen från hemskärmen, så får du välja notiser där.</li></ol>`
+:hitOs==="iphone"?`<p style="margin-top:0">Notiser kräver iOS 16.4 eller senare. Uppdatera telefonen under Inställningar, Allmänt, Programuppdatering.</p>`
+:`<p style="margin-top:0">Den här webbläsaren kan inte ta emot notiser. Öppna sidan i Chrome i stället.</p>`;
+b+=`<p class="muted">Resultaten kan du följa här ändå.</p>${back}`}
+else b=`<p style="margin-top:0">Välj vad du vill få en notis om. Du kan ändra dig när som helst under Notiser.</p>
+<div class="stack">${NTK.map(([k,l,d])=>`<label class="nt"><span><b>${l}</b><small>${d}</small></span><input type="checkbox" value="${k}" ${on.includes(k)?"checked":""}></label>`).join("")}</div>
+<p id="ntErr" role="alert" style="color:var(--red);font-weight:700;margin:12px 0 0"></p>
+<div class="stack" style="margin-top:12px"><button class="btn primary" data-act="notisSave" style="width:100%;font-size:18px">${cur&&cur.length?"Spara valen":"Slå på notiser"}</button>${back}</div>`;
+$("#layer").innerHTML=`<div class="stats" role="dialog" aria-modal="true" aria-labelledby="ntH"><div class="sh"><h2 id="ntH">${first?"Välkommen in!":"Notiser"}</h2></div><div class="sb"><div>${b}</div></div></div>`;
+}
+/* Dartappens service worker täcker också den här adressen, så leta efter Svanens egen */
+async function ntReg(){for(let i=0;i<40;i++){const r=(await navigator.serviceWorker.getRegistrations()).find(r=>r.active&&/\/svanen\/$/.test(r.scope));if(r)return r;await new Promise(f=>setTimeout(f,250))}throw new Error("ingen service worker")}
+async function ntSend(kinds){
+const reg=await ntReg(),opt={userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(NT_PUB.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0))};
+let sub=await reg.pushManager.getSubscription();
+if(!sub){if(!kinds.length)return;sub=await reg.pushManager.subscribe(opt)}
+const j=sub.toJSON();await rpc("svanen_push_set",{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth,p_kinds:kinds});
+}
+async function saveNotis(btn){
+const kinds=[...document.querySelectorAll("#layer .nt input:checked")].map(x=>x.value),err=t=>{const e=$("#ntErr");if(e)e.textContent=t},lab=btn.textContent;
+const had=(ntSaved()||[]).length;
+if(!kinds.length&&!had){err("Välj minst en sak, eller hoppa över.");return}
+err("");btn.disabled=true;btn.textContent="Sparar…";
+try{
+if(kinds.length&&await Notification.requestPermission()!=="granted"){err("Notiser är inte tillåtna för Svanen. Tillåt dem i telefonens inställningar och försök igen.");return}
+await ntSend(kinds);lsSet(NT,JSON.stringify(kinds));closeLayer();toast(kinds.length?"Notiserna är på":"Notiserna är avstängda");
+}catch(e){err("Det gick inte att spara valen. Kontrollera nätet och försök igen.")}
+finally{btn.disabled=false;btn.textContent=lab}
+}
+/* Prenumerationen kan bytas ut av telefonen, så skicka om valen vid varje start */
+if((ntSaved()||[]).length&&"Notification"in window&&Notification.permission==="granted"&&"serviceWorker"in navigator)ntSend(ntSaved()).catch(()=>{});
 render();hit(isAdmin?ui.tab:null);
 try{const msg=sessionStorage.getItem(KEY+"-msg");if(msg){sessionStorage.removeItem(KEY+"-msg");toast(msg)}}catch(e){}
 if(isAdmin&&SND.mode==="file"&&SND.name)loadSnd();
