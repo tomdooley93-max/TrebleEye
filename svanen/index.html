@@ -301,24 +301,78 @@ let S=null,loaded=false,netErr=false;
 if(isAdmin){try{S=JSON.parse(lsGet(KEY)||"null")}catch(e){S=null}if(!S||!S.teams)S=demo()}
 let ui={tab:"match",openMatch:null};
 {const t=lsGet(KEY+"-tab");if(t)ui.tab=t;try{ui.sec=JSON.parse(lsGet(KEY+"-sec")||"null")||undefined}catch(e){}}
-const sync={pending:lsGet(KEY+"-dirty")==="1",timer:0,seen:null,status:"idle"};
-function saveLocal(){lsSet(KEY,JSON.stringify(S))}
+/* Sammanslagning när flera enheter matar in samtidigt. base = senaste läget som både enheten och servern haft. */
+const clone=x=>x===undefined?x:JSON.parse(JSON.stringify(x));
+function same(a,b){if(a===b)return true;if(!a||!b||typeof a!=="object"||typeof b!=="object"||Array.isArray(a)!==Array.isArray(b))return false;
+const ks=o=>Object.keys(o).filter(k=>o[k]!==undefined),ka=ks(a);return ka.length===ks(b).length&&ka.every(k=>same(a[k],b[k]))}
+const MERGE_WHOLE=new Set(["clock","jagerLive","decided","archive[]"]);
+const mergeKey=x=>x&&typeof x==="object"?(x.id??x.year):undefined;
+function merge3(b,m,t,k){
+if(same(m,t)||same(t,b))return m;
+if(same(m,b))return t;
+// Borttaget på ena enheten men ändrat på den andra: behåll, inget inmatat får försvinna
+if(m==null)return t;if(t==null)return m;
+if(typeof m!=="object"||typeof t!=="object"||MERGE_WHOLE.has(k))return m;
+if(Array.isArray(m)&&Array.isArray(t)){
+const B=Array.isArray(b)?b:[],idx=a=>new Map(a.map(x=>[mergeKey(x),x])),mb=idx(B),mm=idx(m),mt=idx(t);
+if([mb,mm,mt].some(x=>x.has(undefined))||mm.size!==m.length||mt.size!==t.length)return m;
+const out=[];
+for(const id of new Set([...mt.keys(),...mm.keys()])){const v=merge3(mb.get(id),mm.get(id),mt.get(id),k+"[]");if(v!==undefined)out.push(v)}
+if(k==="events"&&out.every(e=>e.t))out.sort((x,y)=>x.t-y.t);
+return out}
+if(Array.isArray(m)||Array.isArray(t))return m;
+// Två olika spelscheman går inte att blanda: ta det som har spelade matcher, annars det som redan ligger ute
+if(k==="sched"){const ids=new Set((t.fixtures||[]).map(f=>f.id));if(!(m.fixtures||[]).some(f=>ids.has(f.id))){const n=x=>(x.fixtures||[]).filter(f=>f.matchId).length;return n(m)>n(t)?m:t}}
+const o={},B=b&&typeof b==="object"?b:{};
+for(const x of new Set([...Object.keys(t),...Object.keys(m)])){const v=merge3(B[x],m[x],t[x],x);if(v!==undefined)o[x]=v}
+return o}
+function mergeStates(b,mine,theirs){
+const out=clone(merge3(b,mine,theirs,""));if(!Array.isArray(out.matches))return out;
+// Samma match startad på två enheter: gör en match av dem
+const old=new Set(((b&&b.matches)||[]).map(x=>x.id)),tid=new Set((theirs.matches||[]).map(x=>x.id));
+for(const x of out.matches.filter(x=>!old.has(x.id)&&!tid.has(x.id))){
+const y=out.matches.find(y=>y!==x&&!old.has(y.id)&&tid.has(y.id)&&(x.fx||y.fx?x.fx===y.fx:x.status==="live"&&y.status==="live"&&[x.home,x.away].sort().join()===[y.home,y.away].sort().join()));
+if(!y)continue;
+const lead=elapsed(x)>elapsed(y)?x:y,ids=new Set(y.events.map(e=>e.id));
+Object.assign(y,{clock:lead.clock,period:lead.period,nextJager:lead.nextJager,events:y.events.concat(x.events.filter(e=>!ids.has(e.id))).sort((p,q)=>p.t-q.t)});
+if(lead.pStart!=null)y.pStart=lead.pStart;else delete y.pStart;
+if(x.decided&&!y.decided)y.decided=x.decided;
+if(x.status==="done"&&y.status!=="done"){y.status="done";y.clock.ms=elapsed(y);y.clock.running=false}
+out.matches=out.matches.filter(z=>z!==x)}
+const has=new Set(out.matches.map(x=>x.id));
+for(const f of (out.sched&&out.sched.fixtures)||[])if(!has.has(f.matchId))f.matchId=out.matches.find(x=>x.fx===f.id)?.id||null;
+return out}
+let baseStr=lsGet(KEY+"-base"),base=null;
+try{base=JSON.parse(baseStr||"null")}catch(e){baseStr=null}
+function setBase(state,rev){base={rev,state:clone(state)};baseStr=JSON.stringify(base)}
+const sync={pending:lsGet(KEY+"-dirty")==="1"||!!(isAdmin&&base&&!S.demo&&!same(S,base.state)),timer:0,seen:null,status:"idle",busy:false,stale:false,sent:[]};
+// Läget och dess bas skrivs alltid ihop. Får de inte plats släpps basen, då slås allt ihop utan borttagningar.
+function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(S));if(baseStr)localStorage.setItem(KEY+"-base",baseStr);else localStorage.removeItem(KEY+"-base")}catch(e){lsSet(KEY+"-base",null)}}
 function save(){saveLocal();if(isAdmin&&PIN&&!S.demo)queuePush()}
 function setSync(st){sync.status=st;const el=$("#sync");if(el)el.outerHTML=syncChip()}
 function syncChip(){const m={saving:["Sparar…","var(--amber)"],ok:["Sparat, syns live","#3ee0a8"],offline:["Offline, sparas här","var(--red)"],idle:["Ansluter…","var(--dim)"],demo:["Exempel, syns inte","var(--dim)"]}[S&&S.demo?"demo":sync.status];return`<span class="chip" id="sync" role="button" tabindex="0" data-act="syncInfo" style="cursor:pointer"><span class="dot" style="background:${m[1]}"></span>${m[0]}</span>`}
 function queuePush(){sync.pending=true;lsSet(KEY+"-dirty","1");setSync("saving");clearTimeout(sync.timer);sync.timer=setTimeout(push,600)}
 async function push(){
-const snap=JSON.stringify(S);
-try{const t=await rpc("svanen_save",{p_pin:PIN,p_state:S});sync.seen=Date.parse(t);
-if(JSON.stringify(S)===snap){sync.pending=false;lsSet(KEY+"-dirty",null);setSync("ok")}else push();
-}catch(e){
+if(sync.busy)return;sync.busy=true;clearTimeout(sync.timer);
+try{while(PIN&&sync.pending){
+const snap=JSON.stringify(S);if(!sync.sent.includes(snap))sync.sent=sync.sent.concat(snap).slice(-5);
+const r=await rpc("svanen_save2",{p_pin:PIN,p_state:JSON.parse(snap),p_base:base?base.rev:null});
+sync.seen=Date.parse(r.at);
+if(r.ok){setBase(JSON.parse(snap),r.at);if(JSON.stringify(S)===snap){sync.pending=false;lsSet(KEY+"-dirty",null);setSync("ok")}}
+else{// Någon annan har sparat. Är det vår egen sparning som kom fram utan svar räknas den som bas.
+const own=sync.sent.some(x=>same(JSON.parse(x),r.state));
+S=mergeStates(own?r.state:base&&base.state,clone(S),r.state);setBase(r.state,r.at);
+if(isBusy())sync.stale=true;else render()}
+sync.sent=[];saveLocal();
+}}catch(e){
 if(e.code==="28000"){logout("Koden gäller inte längre. Logga in igen.");return}
 setSync("offline");clearTimeout(sync.timer);sync.timer=setTimeout(push,5000);
-}
+}finally{sync.busy=false}
 }
 function isBusy(){const a=document.activeElement;return !!$("#layer").innerHTML||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))}
 let prevGoals=null;
 async function poll(){
+if(sync.stale&&!isBusy()){sync.stale=false;render()}
 try{
 const row=await fetchServer();netErr=false;
 if(isAdmin){
@@ -326,7 +380,7 @@ if(!PIN)return;
 if(!row){if(!S.demo&&!sync.pending)queuePush();else if(sync.status!=="saving")setSync("ok");return}
 const t=Date.parse(row.updated_at);
 if(sync.pending){if(sync.status==="offline")push();return}
-if(sync.seen==null||t>sync.seen){if(isBusy()&&sync.seen!=null)return;S=row.state;sync.seen=t;saveLocal();render()}
+if(sync.seen==null||t>sync.seen){if(isBusy()&&sync.seen!=null)return;S=row.state;sync.seen=t;setBase(S,row.updated_at);saveLocal();render()}
 if(sync.status!=="saving")setSync("ok");
 }else{
 S=row?row.state:null;loaded=true;
@@ -928,7 +982,7 @@ h+=`</div></div>`;
 $("#layer").innerHTML=h;
 }
 function addEv(e){
-const m=curMatch();e.id=uid();e.t=Date.now();
+const m=(pick.m&&S.matches.find(x=>x.id===pick.m.id))||curMatch();e.id=uid();e.t=Date.now();
 if(pick.ctx==="fk"||!m){e.ctx="Femkamp";S.warns.push(e)}
 else{e.clock=elapsed(m);e.per=m.period;e.pt=e.clock-pStart(m);m.events.push(e)}
 save();return e;
@@ -993,7 +1047,7 @@ confetti(["#e8283c","#fff","#1d4fa8",t?.color||"#e8283c"]);
 function toast(msg,undoId){document.querySelectorAll(".toast").forEach(x=>x.remove());const d=document.createElement("div");d.className="toast";d.setAttribute("role","status");d.textContent=msg;
 if(undoId){const b=document.createElement("button");b.className="undo";b.textContent="Ångra";b.onclick=()=>{for(const x of S.matches)x.events=x.events.filter(e=>e.id!==undoId);S.warns=S.warns.filter(e=>e.id!==undoId);save();render();d.remove();toast("Ångrat")};d.appendChild(b)}
 document.body.appendChild(d);setTimeout(()=>d.remove(),undoId?5000:2400)}
-let armed=null,armT=0;
+let armed=null,armT=0,ownClock=0;
 function doArmed(what,id){
 const m=ui.openMatch?S.matches.find(x=>x.id===ui.openMatch):curMatch();
 switch(what){
@@ -1038,7 +1092,7 @@ case"color":team(id).color=el.dataset.c;save();render();break;
 case"openMatch":ui.openMatch=id;render();break;
 case"closeMatch":ui.openMatch=null;render();break;
 case"reopen":if(curMatch()){toast("Avsluta pågående match först");break}m.status="live";delete m.decided;ui.openMatch=null;save();render();break;
-case"clock":{const m=el.dataset.cur?curMatch():(ui.openMatch?S.matches.find(x=>x.id===ui.openMatch):curMatch());if(!m||m.status!=="live")break;if(m.clock.running){m.clock.ms=elapsed(m);m.clock.running=false}else{m.clock.since=Date.now();m.clock.running=true;if(m.nextJager==null||m.nextJager<elapsed(m))schedJager(m);wake()}save();render();break}
+case"clock":{const m=el.dataset.cur?curMatch():(ui.openMatch?S.matches.find(x=>x.id===ui.openMatch):curMatch());if(!m||m.status!=="live")break;if(m.clock.running){m.clock.ms=elapsed(m);m.clock.running=false}else{m.clock.since=ownClock=Date.now();m.clock.running=true;if(m.nextJager==null||m.nextJager<elapsed(m))schedJager(m);wake()}save();render();break}
 case"ev":openEvent(el.dataset.type,el.dataset.ctx);break;
 case"pickP":
 if(pick.step==="assist"){pick.assist=id;saveGoal();break}
@@ -1162,7 +1216,8 @@ if(onBoard&&$("#penH")){
 const ap=side=>m.events.filter(e=>e.type==="pen"&&e.team===side&&e.clock+e.min*60000>t).map(e=>`${esc(pname(e.player))} ${fmt(e.clock+e.min*60000-t)}`).join("<br>");
 $("#penH").innerHTML=ap(m.home);$("#penA").innerHTML=ap(m.away);
 }
-if(isAdmin&&PIN&&S.settings.autoJager&&m.nextJager!=null&&t>=m.nextJager&&!$("#layer").innerHTML){m.nextJager=null;startJager()}
+// Enheten som startade klockan drar Jägern. Andra väntar 15 s, så att det inte dras två.
+if(isAdmin&&PIN&&S.settings.autoJager&&m.nextJager!=null&&t>=m.nextJager+(m.clock.since===ownClock?0:15000)&&!$("#layer").innerHTML){m.nextJager=null;startJager()}
 },500);
 setInterval(()=>{if(!SW.running)return;const e=$("#swTime");if(e)e.textContent=fmtT(swShown());
 if(SW.mode==="down"&&swShown()===0){SW.ms=SW.down;SW.running=false;swSave();beep();try{navigator.vibrate&&navigator.vibrate([400,150,400])}catch(x){}toast("TID!");if(ui.tab==="femkamp"&&!isBusy())render()}},100);
@@ -1222,6 +1277,10 @@ if(isAdmin&&PIN&&sync.pending)push();
 poll();setInterval(()=>{if(document.visibilityState==="visible")poll()},isAdmin?8000:4000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")poll()});
 addEventListener("hashchange",()=>location.reload());
+// Start utan nät: sw.js sparar sidan. Första gången hämtas typsnitten en gång till så att de också sparas.
+if("serviceWorker" in navigator){const first=!navigator.serviceWorker.controller?.scriptURL.includes("/svanen/");
+navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).catch(()=>{});
+if(first)navigator.serviceWorker.addEventListener("controllerchange",()=>{for(const r of performance.getEntriesByType("resource"))if(/^https:\/\/fonts\./.test(r.name))fetch(r.name,{mode:r.name.includes("googleapis")?"no-cors":"cors"}).catch(()=>{})},{once:true})}
 setInterval(()=>{if(!$("#cd"))return;const ms=startAt()-Date.now();if(ms<=0){render();return}const[d,h,m,s]=cdParts(ms);$("#cdD").textContent=d;$("#cdH").textContent=String(h).padStart(2,"0");$("#cdM").textContent=String(m).padStart(2,"0");$("#cdS").textContent=String(s).padStart(2,"0")},1000);
 })();
 </script>
