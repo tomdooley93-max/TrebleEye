@@ -257,6 +257,27 @@ details.sec>summary b{font-size:17px;display:block}details.sec>summary small{dis
 .pod .pb{border-radius:10px 10px 0 0;font-family:var(--display);font-size:34px;color:#071229;display:flex;justify-content:center;padding-top:8px}
 .p1 .pb{height:150px}.p2 .pb{height:110px}.p3 .pb{height:80px}
 .pod .pp{font-weight:700;margin-top:6px}
+.cer .who{font-size:min(84px,var(--w,84px))}
+.cer-in{display:contents}
+/* Prisutdelning på tv: liggande telefon via skärmdubblering, eller dator. --u är 1 % av höjden i en 16:9-yta. fitCer() anpassar namnen. */
+@media (orientation:landscape){
+.cer{--u:min(1dvh,.5625dvw);overflow:hidden;gap:0;padding:calc(3*var(--u)) max(24px,env(safe-area-inset-right,0px)) calc(3*var(--u) + env(safe-area-inset-bottom,0px)) max(24px,env(safe-area-inset-left,0px))}
+.cer .emblem.sm{width:auto;height:calc(21*var(--u));flex:none}
+.cer-in{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(2*var(--u));flex:1;min-height:0;width:100%}
+.cer .k{font-size:calc(7.6*var(--u))}
+.cer .who{font-size:calc(34*var(--u));line-height:1.14}
+.cer .team{font-size:calc(6.5*var(--u));line-height:1.1}
+.cer .sub{font-size:calc(6.5*var(--u));line-height:1.1;color:var(--fg)}
+.cer .cer-b{width:100%;flex:none;justify-content:space-between!important}
+.cer .cer-b .btn{min-height:max(44px,calc(8*var(--u)));font-size:max(16px,calc(3.6*var(--u)))!important}
+.cer .cer-n{position:absolute;top:calc(4*var(--u));right:max(24px,env(safe-area-inset-right,0px));font-size:calc(4.5*var(--u))}
+.cer.pall .emblem.sm{height:calc(15*var(--u))}
+.cer .podium{width:min(100%,calc(165*var(--u)));gap:calc(2*var(--u))}
+.cer .pod .pn{font-size:calc(9*var(--u));line-height:1.05;margin-bottom:calc(1.5*var(--u));overflow-wrap:normal}
+.cer .pod .pb{font-size:calc(11*var(--u));line-height:1;padding-top:calc(1.5*var(--u))}
+.cer .p1 .pb{height:calc(34*var(--u))}.cer .p2 .pb{height:calc(24*var(--u))}.cer .p3 .pb{height:calc(15*var(--u))}
+.cer .pod .pp{font-size:calc(6.5*var(--u));line-height:1.1;margin-top:calc(1*var(--u))}
+}
 #print{display:none}
 @media print{@page{size:A4;margin:12mm}
 body.printing{background:#fff!important;color:#071229}
@@ -779,7 +800,7 @@ return h+`</div>`;
 }
 function vTabell(){
 const ht=hockeyTable(),tot=fkTotals(),ps=playerStats();
-let h=(isAdmin&&S.teams.length?`<div class="card row" style="justify-content:space-between;margin-top:8px"><span><b>Prisutdelning</b><br><span class="muted">Avslöja priserna ett i taget i helskärm.</span></span><button class="btn primary" data-act="cer">Starta</button></div>`:"")+(S.sched?vSched(true):"")+`<h2>Totalställning${isAdmin&&S.fk.hideTot?' <span class="pub off" style="vertical-align:middle">Dold för deltagarna</span>':""}${isAdmin&&S.fk.events.some(e=>e.pub===false)?' <span class="pub off" style="vertical-align:middle">Innehåller dolda grenar</span>':""}</h2>`+(fkTotHidden()?`<div class="card empty">Totalställningen är hemlig just nu. Tävlingsledningen avslöjar den senare.</div>`:`<div class="tbl-wrap"><table><thead><tr><th></th><th>Lag</th>${S.settings.useHockey?"<th>Hockey</th>":""}<th>Femkamp</th><th>Just.</th><th>Totalt</th></tr></thead><tbody>
+let h=(isAdmin&&S.teams.length?`<div class="card row" style="justify-content:space-between;margin-top:8px"><span><b>Prisutdelning</b><br><span class="muted">Avslöja priserna ett i taget i helskärm.</span></span><button class="btn primary" data-act="cer">Starta</button><p class="muted" style="margin:0;flex-basis:100%"><b>På tv från iPhone:</b> Kontrollcenter › Skärmdubblering, välj tv:n och håll telefonen liggande.</p></div>`:"")+(S.sched?vSched(true):"")+`<h2>Totalställning${isAdmin&&S.fk.hideTot?' <span class="pub off" style="vertical-align:middle">Dold för deltagarna</span>':""}${isAdmin&&S.fk.events.some(e=>e.pub===false)?' <span class="pub off" style="vertical-align:middle">Innehåller dolda grenar</span>':""}</h2>`+(fkTotHidden()?`<div class="card empty">Totalställningen är hemlig just nu. Tävlingsledningen avslöjar den senare.</div>`:`<div class="tbl-wrap"><table><thead><tr><th></th><th>Lag</th>${S.settings.useHockey?"<th>Hockey</th>":""}<th>Femkamp</th><th>Just.</th><th>Totalt</th></tr></thead><tbody>
 ${tot.map((r,i)=>`<tr class="${i===0&&r.total>0?"lead":""}"><td class="rank">${i+1}</td><td class="name">${teamDot(r.t)} ${esc(r.t.name)}</td>${S.settings.useHockey?`<td>${r.h}</td>`:""}<td>${r.fk}</td><td>${r.adj>0?"+":""}${r.adj}</td><td class="pts">${r.total}</td></tr>`).join("")}</tbody></table></div>`);
 h+=`<h2>Hockeytabellen</h2><div class="tbl-wrap"><table><thead><tr><th></th><th>Lag</th><th>M</th><th>V</th><th>O</th><th>F</th><th>Mål</th><th>+/-</th><th>Utv</th><th>Tills.</th><th>P</th></tr></thead><tbody>
 ${ht.map((r,i)=>`<tr class="${i===0&&r.pts>0?"lead":""}"><td class="rank">${i+1}</td><td class="name">${teamDot(r.t)} ${esc(r.t.name)}</td><td>${r.gp}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.gf}–${r.ga}</td><td>${r.gf-r.ga}</td><td class="${r.pim?"flag":""}">${r.pim}</td><td class="${r.warn?"flag":""}">${r.warn}</td><td class="pts">${r.pts}</td></tr>`).join("")}</tbody></table></div>
@@ -810,9 +831,15 @@ if(c.i>=c.steps.length){const tot=fkTotals();
 h=`<div class="k">Pallen</div><div class="podium">${[1,0,2].filter(i=>tot[i]).map(i=>`<div class="pod p${i+1}"><div class="pn">${esc(tot[i].t.name)}</div><div class="pb" style="background:${esc(tot[i].t.color)}">${i+1}</div><div class="pp">${tot[i].total} p</div></div>`).join("")}</div>`;
 b=`<button class="btn primary" data-act="close" style="font-size:18px">Stäng</button>`}
 else{const s=c.steps[c.i],w=Math.max(6,...String(s.who).split(/\s+/).map(x=>x.length));
-h=`<div class="k">${esc(s.k)}</div><div class="who" style="font-size:min(84px,${Math.round(130/w)}vw)">${c.shown?esc(s.who):c.rolling?"…":"?"}</div>${c.shown?`${s.team&&s.team.name!==s.who?`<div class="team" style="color:${esc(s.team.color)}">${esc(s.team.name)}</div>`:""}<div class="sub">${esc(s.sub)}</div>`:""}`;
+h=`<div class="k">${esc(s.k)}</div><div class="who" style="--w:${Math.round(130/w)}vw">${c.shown?esc(s.who):c.rolling?"…":"?"}</div>${c.shown?`${s.team&&s.team.name!==s.who?`<div class="team" style="color:${esc(s.team.color)}">${esc(s.team.name)}</div>`:""}<div class="sub">${esc(s.sub)}</div>`:""}`;
 b=`<button class="btn ghost" data-act="close">Stäng</button>${c.shown?`<button class="btn primary" data-act="cerNext" style="font-size:18px">Nästa</button>`:`<button class="btn primary" data-act="cerShow" style="font-size:18px" ${c.rolling?"disabled":""}>Avslöja!</button>`}`}
-$("#layer").innerHTML=`<div class="jager cer" id="cer" role="dialog" aria-modal="true" aria-label="Prisutdelning"><img class="emblem sm" src="emblem.webp" alt="" width="1254" height="1254">${h}<div class="row" style="justify-content:center">${b}</div>${c.i<c.steps.length?`<p class="muted" style="margin:0">${c.i+1} av ${c.steps.length}</p>`:""}</div>`}
+$("#layer").innerHTML=`<div class="jager cer${c.i<c.steps.length?"":" pall"}" id="cer" role="dialog" aria-modal="true" aria-label="Prisutdelning"><img class="emblem sm" src="emblem.webp" alt="" width="1254" height="1254"><div class="cer-in">${h}</div><div class="row cer-b" style="justify-content:center">${b}</div>${c.i<c.steps.length?`<p class="muted cer-n" style="margin:0">${c.i+1} av ${c.steps.length}</p>`:""}</div>`;fitCer()}
+/* Krymp namnen tills de ryms, så att långa lagnamn och delade priser inte klipps. Stående får höjden rulla. */
+function fitCer(){const box=$("#cer .cer-in");if(!box)return;const wide=matchMedia("(orientation:landscape)").matches,els=[...box.querySelectorAll(".who,.pn")];els.forEach(e=>e.style.fontSize="");
+if(!els.length)return;
+const kids=box.children,last=kids[kids.length-1];let fs=parseFloat(getComputedStyle(els[0]).fontSize);
+const over=()=>wide&&last.offsetTop+last.offsetHeight-kids[0].offsetTop>box.clientHeight||els.some(e=>e.scrollWidth>e.clientWidth);
+while(over()&&fs>12){fs*=.95;els.forEach(e=>e.style.fontSize=fs+"px")}}
 function printSign(){let d=$("#print");if(!d){d=document.createElement("div");d.id="print";document.body.appendChild(d)}
 d.innerHTML=`<img class="pe" src="emblem.webp" alt="Svanen Hockey Games Ludvika"><div class="pt">Följ turneringen live!</div><div class="pq">${qrSvg(publicUrl())}</div><div class="ps">Scanna med mobilkameran och se ställning, resultat och Jäger-pauser i realtid.</div><div class="pu">${esc(publicUrl())}</div>`;
 const img=d.querySelector("img"),go=()=>{document.body.classList.add("printing");setTimeout(()=>{try{window.print()}catch(e){toast("Utskrift fungerar inte här, prova från en dator")}},60)};
@@ -1168,7 +1195,7 @@ case"helpPrint":printHelp();break;
 case"notis":openNotis();break;
 case"notisSave":saveNotis(el);break;
 case"notisSkip":if(!lsGet(NT))lsSet(NT,"[]");closeLayer();break;
-case"cer":{const st=cerSteps();if(!st.length){toast("Inga resultat att dela ut priser för än");break}ui.cer={steps:st,i:0,shown:false};drawCer();break}
+case"cer":{const st=cerSteps();if(!st.length){toast("Inga resultat att dela ut priser för än");break}ui.cer={steps:st,i:0,shown:false};drawCer();wake();break}
 case"cerShow":{const c=ui.cer;if(!c||c.rolling||c.shown)break;c.rolling=true;drawCer();const ctx=SND.mode!=="off"?ac():null;if(ctx)drumroll(ctx,1.6);
 sndT=setTimeout(()=>{if(ui.cer!==c)return;c.rolling=false;c.shown=true;drawCer();if(ctx){stopSnd(.05);fanfare(ctx)}const s=c.steps[c.i];confetti(s.place===1?["#ffc23d","#e8283c","#fff","#1d4fa8",s.team?.color||"#fff"]:["#ffc23d","#fff",s.team?.color||"#e8283c"]);if(s.place===1)setTimeout(()=>confetti(["#ffc23d","#e8283c","#fff"]),700)},1600);break}
 case"cerNext":if(ui.cer){ui.cer.i++;ui.cer.shown=false;drawCer()}break;
@@ -1265,7 +1292,8 @@ if(isAdmin&&PIN&&S.settings.autoJager&&m.nextJager!=null&&t>=m.nextJager+(m.cloc
 setInterval(()=>{if(!SW.running)return;const e=$("#swTime");if(e)e.textContent=fmtT(swShown());
 if(SW.mode==="down"&&swShown()===0){SW.ms=SW.down;SW.running=false;swSave();beep();try{navigator.vibrate&&navigator.vibrate([400,150,400])}catch(x){}toast("TID!");if(ui.tab==="femkamp"&&!isBusy())render()}},100);
 let lock=null;async function wake(){try{if(!lock&&navigator.wakeLock)lock=await navigator.wakeLock.request("screen");lock?.addEventListener("release",()=>lock=null)}catch(e){}}
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&curMatch()?.clock.running)wake()});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&(ui.cer||curMatch()?.clock.running))wake()});
+addEventListener("resize",fitCer);
 addEventListener("resize",()=>{if(raf){cv.width=innerWidth*devicePixelRatio;cv.height=innerHeight*devicePixelRatio}});
 {const q=new URLSearchParams(location.search);if(q.get("state")==="svanen"){const code=q.get("code"),fin=msg=>{try{sessionStorage.setItem(KEY+"-msg",msg)}catch(e){}location.replace(location.pathname+"#sekretariat")};
 document.body.innerHTML='<div class="empty" style="padding-top:40vh">Kopplar Spotify…</div>';
