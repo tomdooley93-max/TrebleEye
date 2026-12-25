@@ -39,7 +39,7 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:12p
 .brand small{display:block;font-family:var(--body);font-weight:700;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:var(--amber);margin-top:4px}
 .brand .sw{color:var(--pink)}
 h2{font-family:var(--display);font-weight:400;font-size:20px;margin:22px 0 10px;text-wrap:balance}
-.brand{-webkit-user-select:none;user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+header.top{-webkit-user-select:none;user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 h3{font-size:14px;letter-spacing:2px;text-transform:uppercase;color:var(--dim);margin:18px 0 8px}
 .card{background:var(--ice);border:1px solid var(--line);border-radius:14px;padding:14px}
 .stack{display:flex;flex-direction:column;gap:10px}
@@ -105,6 +105,15 @@ tr.lead .rank{color:var(--amber)}
 padding:18px max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 @media (min-width:760px){.modal{align-items:center}.sheet{border-radius:20px}}
 .sheet h2{margin-top:0}
+/* Trafikvyn: helskärm, egen scroll, sidan bakom är låst */
+body.locked{position:fixed;left:0;right:0;width:100%;overflow:hidden}
+.stats{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;flex-direction:column;touch-action:manipulation}
+.stats .sh{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);
+padding:calc(10px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px))}
+.stats .sh h2{margin:0}
+.stats .sb{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+padding:14px max(16px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.stats .sb>div{max-width:688px;margin:0 auto}
 .pick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .pick .col{display:flex;flex-direction:column;gap:6px;min-width:0}
 .pick .col h3{margin:0 0 4px;display:flex;align-items:center;gap:6px}
@@ -1157,12 +1166,20 @@ const hitPwa=!!(navigator.standalone||matchMedia("(display-mode: standalone)").m
 function hit(tab){if(lsGet(OWN)||/^(localhost|127\.)/.test(location.hostname))return;
 rpc("svanen_hit",{p_dev:devId,p_page:isAdmin?"sekretariat":viewYear?"arkiv":viewMara?"maraton":"publik",p_tab:tab||null,p_os:hitOs,p_pwa:hitPwa}).catch(()=>{})}
 let brandTaps=[];
-document.addEventListener("click",ev=>{if(!isAdmin||!ev.target.closest(".brand"))return;const t=Date.now();brandTaps=brandTaps.filter(x=>t-x<2500);brandTaps.push(t);if(brandTaps.length>=7){brandTaps=[];openStats()}});
-function statsShell(inner){$("#layer").innerHTML=`<div class="modal" data-act="bg"><div class="sheet" role="dialog" aria-modal="true" aria-label="Trafik">${inner}</div></div>`}
-function openStats(){const c=lsGet(OWN);if(!c){statsShell(`<h2>Trafik i appen</h2><p class="muted">Skriv in din egen statistikkod. Den är inte samma som sekretariatets kod.</p><input id="ownCode" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Statistikkod" style="text-align:center;font-size:20px;letter-spacing:2px"><div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn" id="stX">Stäng</button><button class="btn primary" id="stGo">Visa trafik</button></div>`);
-$("#stX").onclick=closeLayer;const go=()=>{const v=$("#ownCode").value.trim();if(!v)return;rpc("svanen_owner_check",{p_code:v}).then(ok=>{if(ok){lsSet(OWN,v);openStats()}else toast("Fel kod")}).catch(()=>toast("Ingen anslutning"))};$("#stGo").onclick=go;$("#ownCode").onkeydown=e=>{if(e.key==="Enter")go()};setTimeout(()=>$("#ownCode")?.focus(),50);return}
-statsShell(`<h2>Trafik i appen</h2><p class="muted">Hämtar…</p>`);
-rpc("svanen_stats",{p_code:c}).then(d=>{if(!$("#layer").innerHTML)return;statsShell(vStats(d));$("#stX").onclick=closeLayer;$("#stR").onclick=openStats;$("#stOut").onclick=()=>{lsSet(OWN,null);closeLayer();toast("Statistikkoden är glömd på den här enheten")}}).catch(e=>{if(e.code==="28000"){lsSet(OWN,null);openStats()}else statsShell(`<h2>Trafik i appen</h2><p class="muted">Kunde inte hämta statistiken. Kontrollera anslutningen.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="bg">Stäng</button></div>`)})}
+function brandTap(){const t=Date.now();brandTaps=brandTaps.filter(x=>t-x<2500);brandTaps.push(t);if(brandTaps.length>=7){brandTaps=[];openStats()}}
+/* touchend stoppas så att iOS inte tolkar snabba tryck som zoom. Då uteblir click, som bara används för mus. */
+if(isAdmin){const top=$("#top"),skip=e=>e.target.closest("button,a");
+top.addEventListener("touchend",e=>{if(skip(e)||!e.cancelable)return;e.preventDefault();brandTap()},{passive:false});
+top.addEventListener("click",e=>{if(!skip(e))brandTap()})}
+let lockY=null;
+new MutationObserver(()=>{const on=!!$("#layer .stats");if(on===(lockY!==null))return;
+if(on){lockY=scrollY;document.body.style.top=-lockY+"px";document.body.classList.add("locked")}
+else{const y=lockY;lockY=null;document.body.classList.remove("locked");document.body.style.top="";scrollTo(0,y)}}).observe($("#layer"),{childList:true});
+function statsShell(inner){$("#layer").innerHTML=`<div class="stats" role="dialog" aria-modal="true" aria-label="Trafik i appen"><div class="sh"><h2>Trafik i appen</h2><button class="btn small" id="stX">Stäng</button></div><div class="sb"><div>${inner}</div></div></div>`;$("#stX").onclick=closeLayer}
+function openStats(){const c=lsGet(OWN);if(!c){statsShell(`<p class="muted" style="margin-top:0">Skriv in din egen statistikkod. Den är inte samma som sekretariatets kod.</p><input id="ownCode" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Statistikkod" style="text-align:center;font-size:20px;letter-spacing:2px"><div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn primary" id="stGo">Visa trafik</button></div>`);
+const go=()=>{const v=$("#ownCode").value.trim();if(!v)return;rpc("svanen_owner_check",{p_code:v}).then(ok=>{if(ok){lsSet(OWN,v);openStats()}else toast("Fel kod")}).catch(()=>toast("Ingen anslutning"))};$("#stGo").onclick=go;$("#ownCode").onkeydown=e=>{if(e.key==="Enter")go()};setTimeout(()=>$("#ownCode")?.focus(),50);return}
+statsShell(`<p class="muted">Hämtar…</p>`);
+rpc("svanen_stats",{p_code:c}).then(d=>{if(!$("#layer .stats"))return;statsShell(vStats(d));$("#stR").onclick=openStats;$("#stOut").onclick=()=>{lsSet(OWN,null);closeLayer();toast("Statistikkoden är glömd på den här enheten")}}).catch(e=>{if(!$("#layer .stats"))return;if(e.code==="28000"){lsSet(OWN,null);openStats()}else statsShell(`<p class="muted">Kunde inte hämta statistiken. Kontrollera anslutningen.</p><div class="row" style="justify-content:flex-end"><button class="btn" id="stR">Försök igen</button></div>`),$("#stR").onclick=openStats})}
 function vStats(d){const n=x=>(x||0).toLocaleString("sv-SE");
 const tile=(v,l)=>`<div class="card" style="flex:1;min-width:120px;text-align:center;padding:12px"><div style="font-family:var(--display);font-size:32px;line-height:1.1">${n(v)}</div><div class="muted" style="font-size:12px">${l}</div></div>`;
 const bars=(obj,names)=>{const e=Object.entries(obj||{}).sort((a,b)=>b[1]-a[1]);if(!e.length)return`<p class="muted">Inget ännu.</p>`;const mx=Math.max(...e.map(x=>x[1]));
@@ -1171,7 +1188,7 @@ const days=[];{const m=new Map((d.days||[]).map(x=>[x.d,x]));const now=new Date(
 const mx=Math.max(1,...days.map(x=>x.u));
 const chart=`<div style="display:flex;align-items:flex-end;gap:4px;height:120px;margin-top:8px">${days.map(x=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%" title="${x.k}: ${x.u} enheter"><span style="font-size:10px;color:var(--dim)">${x.u||""}</span><span style="width:100%;height:${x.u/mx*92}px;min-height:${x.u?3:1}px;border-radius:4px 4px 0 0;background:${x.u?"var(--pink)":"rgba(255,255,255,.15)"}"></span></div>`).join("")}</div><div style="display:flex;gap:4px;margin-top:4px">${days.map((x,i)=>`<span style="flex:1;text-align:center;font-size:10px;color:var(--dim)">${i%2===days.length%2?"":x.t.getDate()}</span>`).join("")}</div>`;
 const since=d.first?new Date(d.first).toLocaleDateString("sv-SE",{day:"numeric",month:"long"}):null;
-return`<h2 style="margin-bottom:4px">Trafik i appen</h2><p class="muted" style="margin-top:0">${since?`Räknat sedan ${since}. `:"Inga besök ännu. "}Anonymt, en enhet räknas högst en gång per 10 minuter och sida.</p>
+return`<p class="muted" style="margin-top:0">${since?`Räknat sedan ${since}. `:"Inga besök ännu. "}Anonymt, en enhet räknas högst en gång per 10 minuter och sida.</p>
 <div class="row" style="gap:8px;flex-wrap:wrap">${tile(d.now,"Just nu (15 min)")}${tile(d.today,"Enheter i dag")}${tile(d.devices,"Enheter totalt")}${tile(d.total,"Besök totalt")}</div>
 <h3 style="margin:18px 0 0">Enheter per dag, senaste 14 dagarna</h3>${chart}
 <h3 style="margin:18px 0 4px">Var de tittar (enheter)</h3>${bars(d.pages,{publik:"Resultatlistan",arkiv:"Årsarkivet",maraton:"Maratontabellen",sekretariat:"Sekretariatet"})}
@@ -1179,7 +1196,7 @@ return`<h2 style="margin-bottom:4px">Trafik i appen</h2><p class="muted" style="
 <p class="muted" style="margin:6px 0 0">${n(d.pwa)} av ${n(d.devices)} enheter har öppnat appen från hemskärmen.</p>
 ${Object.keys(d.tabs||{}).length?`<h3 style="margin:18px 0 4px">Flikar i sekretariatet (öppningar)</h3>${bars(d.tabs,{lag:"Lag",match:"Match",femkamp:"Femkamp",tabell:"Tabell",mer:"Mer"})}`:""}
 <p class="muted" style="font-size:12px;margin-top:16px">Din enhet räknas inte medan statistikkoden är sparad här.</p>
-<div class="row" style="justify-content:space-between;margin-top:12px"><button class="btn small" id="stOut">Glöm koden här</button><span class="row"><button class="btn" id="stR">Uppdatera</button><button class="btn primary" id="stX">Stäng</button></span></div>`}
+<div class="row" style="justify-content:space-between;margin-top:12px"><button class="btn small" id="stOut">Glöm koden här</button><button class="btn primary" id="stR">Uppdatera</button></div>`}
 render();hit(isAdmin?ui.tab:null);
 try{const msg=sessionStorage.getItem(KEY+"-msg");if(msg){sessionStorage.removeItem(KEY+"-msg");toast(msg)}}catch(e){}
 if(isAdmin&&SND.mode==="file"&&SND.name)loadSnd();
