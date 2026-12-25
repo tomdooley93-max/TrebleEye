@@ -39,6 +39,7 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:12p
 .brand small{display:block;font-family:var(--body);font-weight:700;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:var(--amber);margin-top:4px}
 .brand .sw{color:var(--pink)}
 h2{font-family:var(--display);font-weight:400;font-size:20px;margin:22px 0 10px;text-wrap:balance}
+.brand{-webkit-user-select:none;user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 h3{font-size:14px;letter-spacing:2px;text-transform:uppercase;color:var(--dim);margin:18px 0 8px}
 .card{background:var(--ice);border:1px solid var(--line);border-radius:14px;padding:14px}
 .stack{display:flex;flex-direction:column;gap:10px}
@@ -1010,7 +1011,7 @@ setTimeout(()=>{if(el.isConnected){el.classList.remove("armed");el.textContent=e
 if(isAdmin&&SND.mode!=="spotify")ac();
 const m=ui.openMatch?S.matches.find(x=>x.id===ui.openMatch):curMatch();
 switch(a){
-case"tab":ui.tab=el.dataset.k;if(ui.tab!=="match")ui.openMatch=null;try{localStorage.setItem(KEY+"-tab",ui.tab)}catch(e){}render();scrollTo(0,0);break;
+case"tab":ui.tab=el.dataset.k;hit(ui.tab);if(ui.tab!=="match")ui.openMatch=null;try{localStorage.setItem(KEY+"-tab",ui.tab)}catch(e){}render();scrollTo(0,0);break;
 case"color":team(id).color=el.dataset.c;save();render();break;
 case"openMatch":ui.openMatch=id;render();break;
 case"closeMatch":ui.openMatch=null;render();break;
@@ -1149,7 +1150,38 @@ addEventListener("resize",()=>{if(raf){cv.width=innerWidth*devicePixelRatio;cv.h
 {const q=new URLSearchParams(location.search);if(q.get("state")==="svanen"){const code=q.get("code"),fin=msg=>{try{sessionStorage.setItem(KEY+"-msg",msg)}catch(e){}location.replace(location.pathname+"#sekretariat")};
 document.body.innerHTML='<div class="empty" style="padding-top:40vh">Kopplar Spotify…</div>';
 if(code)spToken({grant_type:"authorization_code",code,redirect_uri:spRedir(),code_verifier:lsGet(SPK+"-v")||""}).then(()=>fin("Spotify är kopplat!"),e=>fin("Spotify-kopplingen misslyckades: "+e.message));else fin("Spotify-kopplingen avbröts");return}}
-render();
+/* Anonym besöksräkning + dold statistik (7 snabba tryck på rubriken i sekretariatet) */
+const OWN=KEY+"-owner";
+const devId=(()=>{let d=lsGet(KEY+"-dev");if(!d){d=Array.from(crypto.getRandomValues(new Uint8Array(9)),b=>"abcdefghijklmnopqrstuvwxyz0123456789"[b%36]).join("");lsSet(KEY+"-dev",d)}return d})();
+const hitOs=(()=>{const u=navigator.userAgent;if(/iPhone|iPad|iPod/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1))return"iphone";if(/Android/.test(u))return"android";if(/Windows|Macintosh|Linux|CrOS/.test(u))return"dator";return"annat"})();
+const hitPwa=!!(navigator.standalone||matchMedia("(display-mode: standalone)").matches);
+function hit(tab){if(lsGet(OWN)||/^(localhost|127\.)/.test(location.hostname))return;
+rpc("svanen_hit",{p_dev:devId,p_page:isAdmin?"sekretariat":viewYear?"arkiv":viewMara?"maraton":"publik",p_tab:tab||null,p_os:hitOs,p_pwa:hitPwa}).catch(()=>{})}
+let brandTaps=[];
+document.addEventListener("click",ev=>{if(!isAdmin||!ev.target.closest(".brand"))return;const t=Date.now();brandTaps=brandTaps.filter(x=>t-x<2500);brandTaps.push(t);if(brandTaps.length>=7){brandTaps=[];openStats()}});
+function statsShell(inner){$("#layer").innerHTML=`<div class="modal" data-act="bg"><div class="sheet" role="dialog" aria-modal="true" aria-label="Trafik">${inner}</div></div>`}
+function openStats(){const c=lsGet(OWN);if(!c){statsShell(`<h2>Trafik i appen</h2><p class="muted">Skriv in din egen statistikkod. Den är inte samma som sekretariatets kod.</p><input id="ownCode" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Statistikkod" style="text-align:center;font-size:20px;letter-spacing:2px"><div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn" id="stX">Stäng</button><button class="btn primary" id="stGo">Visa trafik</button></div>`);
+$("#stX").onclick=closeLayer;const go=()=>{const v=$("#ownCode").value.trim();if(!v)return;rpc("svanen_owner_check",{p_code:v}).then(ok=>{if(ok){lsSet(OWN,v);openStats()}else toast("Fel kod")}).catch(()=>toast("Ingen anslutning"))};$("#stGo").onclick=go;$("#ownCode").onkeydown=e=>{if(e.key==="Enter")go()};setTimeout(()=>$("#ownCode")?.focus(),50);return}
+statsShell(`<h2>Trafik i appen</h2><p class="muted">Hämtar…</p>`);
+rpc("svanen_stats",{p_code:c}).then(d=>{if(!$("#layer").innerHTML)return;statsShell(vStats(d));$("#stX").onclick=closeLayer;$("#stR").onclick=openStats;$("#stOut").onclick=()=>{lsSet(OWN,null);closeLayer();toast("Statistikkoden är glömd på den här enheten")}}).catch(e=>{if(e.code==="28000"){lsSet(OWN,null);openStats()}else statsShell(`<h2>Trafik i appen</h2><p class="muted">Kunde inte hämta statistiken. Kontrollera anslutningen.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="bg">Stäng</button></div>`)})}
+function vStats(d){const n=x=>(x||0).toLocaleString("sv-SE");
+const tile=(v,l)=>`<div class="card" style="flex:1;min-width:120px;text-align:center;padding:12px"><div style="font-family:var(--display);font-size:32px;line-height:1.1">${n(v)}</div><div class="muted" style="font-size:12px">${l}</div></div>`;
+const bars=(obj,names)=>{const e=Object.entries(obj||{}).sort((a,b)=>b[1]-a[1]);if(!e.length)return`<p class="muted">Inget ännu.</p>`;const mx=Math.max(...e.map(x=>x[1]));
+return e.map(([k,v])=>`<div style="display:grid;grid-template-columns:7.5em 1fr 3em;gap:8px;align-items:center;margin:6px 0"><span>${esc(names[k]||k)}</span><span style="height:10px;border-radius:5px;background:rgba(255,255,255,.12)"><span style="display:block;height:100%;width:${Math.max(3,v/mx*100)}%;border-radius:5px;background:var(--pink)"></span></span><b style="text-align:right">${n(v)}</b></div>`).join("")};
+const days=[];{const m=new Map((d.days||[]).map(x=>[x.d,x]));const now=new Date();for(let i=13;i>=0;i--){const t=new Date(now.getFullYear(),now.getMonth(),now.getDate()-i);const k=t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");days.push({k,t,u:(m.get(k)||{}).u||0})}}
+const mx=Math.max(1,...days.map(x=>x.u));
+const chart=`<div style="display:flex;align-items:flex-end;gap:4px;height:120px;margin-top:8px">${days.map(x=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%" title="${x.k}: ${x.u} enheter"><span style="font-size:10px;color:var(--dim)">${x.u||""}</span><span style="width:100%;height:${x.u/mx*92}px;min-height:${x.u?3:1}px;border-radius:4px 4px 0 0;background:${x.u?"var(--pink)":"rgba(255,255,255,.15)"}"></span></div>`).join("")}</div><div style="display:flex;gap:4px;margin-top:4px">${days.map((x,i)=>`<span style="flex:1;text-align:center;font-size:10px;color:var(--dim)">${i%2===days.length%2?"":x.t.getDate()}</span>`).join("")}</div>`;
+const since=d.first?new Date(d.first).toLocaleDateString("sv-SE",{day:"numeric",month:"long"}):null;
+return`<h2 style="margin-bottom:4px">Trafik i appen</h2><p class="muted" style="margin-top:0">${since?`Räknat sedan ${since}. `:"Inga besök ännu. "}Anonymt, en enhet räknas högst en gång per 10 minuter och sida.</p>
+<div class="row" style="gap:8px;flex-wrap:wrap">${tile(d.now,"Just nu (15 min)")}${tile(d.today,"Enheter i dag")}${tile(d.devices,"Enheter totalt")}${tile(d.total,"Besök totalt")}</div>
+<h3 style="margin:18px 0 0">Enheter per dag, senaste 14 dagarna</h3>${chart}
+<h3 style="margin:18px 0 4px">Var de tittar (enheter)</h3>${bars(d.pages,{publik:"Resultatlistan",arkiv:"Årsarkivet",maraton:"Maratontabellen",sekretariat:"Sekretariatet"})}
+<h3 style="margin:18px 0 4px">Telefon eller dator (enheter)</h3>${bars(d.os,{iphone:"iPhone/iPad",android:"Android",dator:"Dator",annat:"Annat"})}
+<p class="muted" style="margin:6px 0 0">${n(d.pwa)} av ${n(d.devices)} enheter har öppnat appen från hemskärmen.</p>
+${Object.keys(d.tabs||{}).length?`<h3 style="margin:18px 0 4px">Flikar i sekretariatet (öppningar)</h3>${bars(d.tabs,{lag:"Lag",match:"Match",femkamp:"Femkamp",tabell:"Tabell",mer:"Mer"})}`:""}
+<p class="muted" style="font-size:12px;margin-top:16px">Din enhet räknas inte medan statistikkoden är sparad här.</p>
+<div class="row" style="justify-content:space-between;margin-top:12px"><button class="btn small" id="stOut">Glöm koden här</button><span class="row"><button class="btn" id="stR">Uppdatera</button><button class="btn primary" id="stX">Stäng</button></span></div>`}
+render();hit(isAdmin?ui.tab:null);
 try{const msg=sessionStorage.getItem(KEY+"-msg");if(msg){sessionStorage.removeItem(KEY+"-msg");toast(msg)}}catch(e){}
 if(isAdmin&&SND.mode==="file"&&SND.name)loadSnd();
 if(isAdmin&&SND.mode==="spotify")spQuiet();
