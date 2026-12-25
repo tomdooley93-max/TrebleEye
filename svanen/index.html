@@ -986,6 +986,7 @@ const m=ui.openMatch?S.matches.find(x=>x.id===ui.openMatch):curMatch();
 switch(what){
 case"wipe":{const keep=S.demo?null:S.settings,arc=S.archive;S={...demo(),demo:false,teams:[],matches:[],warns:[]};if(keep)S.settings=keep;if(arc)S.archive=arc}S.fk.scores={};ui={tab:"lag",openMatch:null};toast("Rent bord. Lägg in era lag!");break;
 case"delTeam":if(S.matches.some(x=>x.home===id||x.away===id)||(S.sched&&S.sched.fixtures.some(f=>f.home===id||f.away===id))){toast("Laget finns i matcher eller spelschemat. Ta bort dem först.");return}S.teams=S.teams.filter(t=>t.id!==id);break;
+case"statsReset":resetStats();return;
 case"genApply":if(ui.gen)genApply();break;
 case"delSched":delete S.sched;break;
 case"resetHockey":S.matches=[];delete S.sched;delete S.jagerLive;S.jx=[];ui.openMatch=null;toast("Hockeyn är nollställd");break;
@@ -1196,7 +1197,10 @@ return`<p class="muted" style="margin-top:0">${since?`Räknat sedan ${since}. `:
 <p class="muted" style="margin:6px 0 0">${n(d.pwa)} av ${n(d.devices)} enheter har öppnat appen från hemskärmen.</p>
 ${Object.keys(d.tabs||{}).length?`<h3 style="margin:18px 0 4px">Flikar i sekretariatet (öppningar)</h3>${bars(d.tabs,{lag:"Lag",match:"Match",femkamp:"Femkamp",tabell:"Tabell",mer:"Mer"})}`:""}
 <p class="muted" style="font-size:12px;margin-top:16px">Din enhet räknas inte medan statistikkoden är sparad här.</p>
-<div class="row" style="justify-content:space-between;margin-top:12px"><button class="btn small" id="stOut">Glöm koden här</button><button class="btn primary" id="stR">Uppdatera</button></div>`}
+<div class="row" style="justify-content:space-between;margin-top:12px"><button class="btn small" id="stOut">Glöm koden här</button><button class="btn primary" id="stR">Uppdatera</button></div>
+<h3 style="margin:28px 0 4px">Nollställ</h3><p class="muted" style="margin:0 0 10px">Börjar räkna från noll. Det går inte att ångra här i appen.</p>
+<button class="btn small ghost danger" data-act="arm" data-do="statsReset">Nollställ statistiken</button>`}
+function resetStats(){rpc("svanen_stats_reset",{p_code:lsGet(OWN)}).then(()=>{toast("Statistiken är nollställd");if($("#layer .stats"))openStats()}).catch(()=>toast("Gick inte att nollställa. Försök igen."))}
 render();hit(isAdmin?ui.tab:null);
 try{const msg=sessionStorage.getItem(KEY+"-msg");if(msg){sessionStorage.removeItem(KEY+"-msg");toast(msg)}}catch(e){}
 if(isAdmin&&SND.mode==="file"&&SND.name)loadSnd();
