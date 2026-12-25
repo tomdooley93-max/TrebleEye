@@ -52,3 +52,19 @@ self.addEventListener("fetch", e => {
   // Typsnitten. Resultat och inmatning (Supabase) går alltid direkt till nätet.
   if (/^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) e.respondWith(asset(e));
 });
+
+// Valbara notiser: texten kommer färdig från supabase/functions/svanen-push
+self.addEventListener("push", e => {
+  let d = {};
+  try { d = e.data.json(); } catch (x) {}
+  e.waitUntil(self.registration.showNotification(d.title || "Svanen Hockey Games", {
+    body: d.body || "", tag: d.tag, icon: "icon-192.png", badge: "icon-192.png", lang: "sv"
+  }));
+});
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(cs => {
+    const c = cs.find(c => c.url.startsWith(self.registration.scope));
+    return c ? c.focus() : self.clients.openWindow(self.registration.scope);
+  }));
+});
