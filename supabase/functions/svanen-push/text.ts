@@ -1,5 +1,7 @@
 // Notistexterna räknas fram ur det aktuella läget, så ett ångrat mål ger ingen notis och ett rättat lag blir rätt.
 // Tabell- och slutspelsreglerna är samma som i svanen/index.html (hockeyTable, resolveRef, winnerOf).
+// iPhone lägger själv in raden "from Svanen" mellan titel och text (alltid på engelska sedan iOS 18.5, går inte att ta bort).
+// Titeln ska därför säga det viktigaste på egen hand.
 // deno-lint-ignore-file no-explicit-any
 type Any = any;
 export type Ev = { key: string; data: Any };
@@ -60,7 +62,7 @@ function champion(S: Any): string | null {
 /** Texten för en händelse till någon med valen `kinds`, eller null om den inte ska skickas. */
 export function compose(S: Any, ev: Ev, kinds: string[]): Msg | null {
   const [type] = ev.key.split(":"), d = ev.data || {}, has = (k: string) => kinds.includes(k);
-  if (type === "hej") return { title: "Notiserna är på", body: "Nu får du veta när det händer något i Svanen Hockey Games." };
+  if (type === "hej") return { title: "Notiserna är påslagna", body: "Vi hörs när det händer något på isen." };
   const team = (id: string) => S.teams.find((t: Any) => t.id === id)?.name ?? "Okänt lag";
   const who = (id: string) => { for (const t of S.teams) for (const p of t.players) if (p.id === id) return p.name; return "Okänd"; };
   const m = d.m ? S.matches.find((x: Any) => x.id === d.m) : null;
@@ -70,8 +72,8 @@ export function compose(S: Any, ev: Ev, kinds: string[]): Msg | null {
   if (type === "goal" || type === "pen") {
     const e = m?.events.find((x: Any) => x.id === d.e);
     if (!e || !has(type)) return null;
-    if (type === "goal") return { title: `MÅL för ${team(e.team)}!`, body: `${who(e.player)}${e.assist ? ` (assist ${who(e.assist)})` : ""}. ${line(m)}` };
-    return { title: `Utvisning: ${who(e.player)}`, body: `${team(e.team)}, ${e.min} min${e.note ? ` för ${String(e.note).toLowerCase()}` : ""}. ${line(m)}` };
+    if (type === "goal") return { title: `MÅL! ${line(m)}`, body: `${who(e.player)} för ${team(e.team)}${e.assist ? `, assist ${who(e.assist)}` : ""}` };
+    return { title: `Utvisning: ${who(e.player)}, ${e.min} min`, body: `${team(e.team)}${e.note ? `. ${e.note}` : ""}` };
   }
   if (type === "start") {
     if (!m || m.status !== "live" || !has("start")) return null;
