@@ -911,7 +911,7 @@ const s=S.settings,f=fmtS(),row=(l,inp)=>`<label class="row" style="justify-cont
 const tieL={draw:"oavgjort står sig",ot:"sudden death + straffar",so:"straffar direkt"}[f.tie];
 const sndL={jingle:"trumvirvel",file:"egen låt",spotify:"Spotify",off:"inget ljud"}[SND.mode];
 const st=startAt(),stL=new Date(st).toLocaleString("sv-SE",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
-let h=`<h2>Inställningar</h2><div class="stack">`;
+let h=`<div class="card row" style="justify-content:space-between;flex-wrap:nowrap;margin-top:14px"><span><b>Så funkar sekretariatet</b><br><span class="muted" style="font-size:14px">Instruktion för tävlingsledningen</span></span><button class="btn primary" data-act="help">Läs</button></div><h2>Inställningar</h2><div class="stack">`;
 h+=sec("match","Matchregler",`${f.periods} × ${+f.plen?f.plen+" min":"fri tid"} · ${tieL} · vinst ${f.win} p`,
 `<h3 style="margin:0">Format</h3>
 ${row("Antal perioder",`<select id="s-per" data-change="set" data-k="periods" style="width:5em">${[1,2,3,4].map(n=>`<option ${+f.periods===n?"selected":""}>${n}</option>`).join("")}</select>`)}
@@ -1136,6 +1136,8 @@ case"logout":logout("Utloggad");break;
 case"syncInfo":toast(S.demo?"Exempeldata. Deltagarna ser inget förrän du rensar och lägger in era lag.":{saving:"Sparar till servern…",ok:"Allt är sparat. Deltagarna ser det på resultatlistan inom några sekunder.",offline:"Ingen anslutning. Ändringarna sparas i telefonen och skickas när nätet är tillbaka.",idle:"Ansluter till servern…"}[sync.status]||"");break;
 case"copyUrl":navigator.clipboard?.writeText(publicUrl()).then(()=>toast("Länken är kopierad"),()=>toast(publicUrl()));break;
 case"jagerNow":startJager();break;
+case"help":openHelp();break;
+case"helpPrint":printHelp();break;
 case"notis":openNotis();break;
 case"notisSave":saveNotis(el);break;
 case"notisSkip":if(!lsGet(NT))lsSet(NT,"[]");closeLayer();break;
@@ -1280,6 +1282,20 @@ ${Object.keys(d.tabs||{}).length?`<h3 style="margin:18px 0 4px">Flikar i sekreta
 <h3 style="margin:28px 0 4px">Nollställ</h3><p class="muted" style="margin:0 0 10px">Börjar räkna från noll. Det går inte att ångra här i appen.</p>
 <button class="btn small ghost danger" data-act="arm" data-do="statsReset">Nollställ statistiken</button>`}
 function resetStats(){rpc("svanen_stats_reset",{p_code:lsGet(OWN)}).then(()=>{toast("Statistiken är nollställd");if($("#layer .stats"))openStats()}).catch(()=>toast("Gick inte att nollställa. Försök igen."))}
+/* Instruktionen visas i en ruta i appen. En PDF öppnad direkt i hemskärmsappen på iPhone har ingen knapp tillbaka. */
+const HELP_PDF="instruktion/svanen-instruktion.pdf";
+let helpPdf=null;
+function openHelp(){
+if(!isAdmin||!PIN)return;
+$("#layer").innerHTML=`<div class="stats" role="dialog" aria-modal="true" aria-label="Instruktion för tävlingsledningen"><div class="sh"><button class="btn small" data-act="helpPrint">Skriv ut (PDF)</button><button class="btn small primary" data-act="close">Stäng</button></div><iframe src="instruktion/" title="Instruktion för tävlingsledningen" style="flex:1;min-height:0;width:100%;border:0;background:#fff"></iframe></div>`;
+// Delningsrutan måste öppnas direkt vid trycket, så hämta filen i förväg
+if(hitOs==="iphone"&&navigator.canShare&&!helpPdf)fetch(HELP_PDF).then(r=>r.ok?r.blob():null).then(b=>{if(b)helpPdf=new File([b],"svanen-instruktion.pdf",{type:"application/pdf"})}).catch(()=>{});
+}
+function printHelp(){
+if(hitOs!=="iphone"||!navigator.canShare){window.open(HELP_PDF,"_blank","noopener");return}
+if(!helpPdf){toast("PDF:en hämtas. Försök igen om en stund.");return}
+navigator.share({files:[helpPdf]}).catch(e=>{if(e.name!=="AbortError")toast("Det gick inte att öppna utskriften")});
+}
 /* Valbara notiser. Valen sparas på enheten och i svanen_push_subs, databasen skickar (supabase/functions/svanen-push). */
 const NT=KEY+"-notis",NT_PUB="BNJU4Al8gj2wrlMu7f8ade0zOczvB3Ed1WNoww0cWnU17OAtoLz_mytF8de0KHlpwyja7XLE3FnGnQod3aTpqUI";
 const NTK=[["goal","Varje mål","Vem som gjorde det och ställningen"],["next","Nästa match startar snart","När matchen före är slut"],["start","Nedsläpp","När en match börjar"],["end","Slutresultat","När en match är slut och när mästarna är klara"],["pen","Utvisningar","Vem, hur länge och varför"],["jager","Jäger-paus","Vem som tar en shot"],["fk","Femkampen","När en gren är klar"]];

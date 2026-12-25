@@ -46,6 +46,8 @@ self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
   if (url.origin === self.location.origin) {
     if (url.pathname === root || url.pathname === root + "index.html") { e.respondWith(page(e)); return; }
+    // Instruktionen sparas första gången den öppnas, men inte PDF:en
+    if (url.pathname.startsWith(root + "instruktion/") && !url.pathname.endsWith(".pdf")) { e.respondWith(asset(e)); return; }
     if (CORE.some(u => u !== PAGE && url.pathname === root + u.slice(2))) e.respondWith(asset(e));
     return;
   }

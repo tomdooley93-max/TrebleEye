@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Svanen – instruktion för tävlingsledningen</title>
+<!-- A4 för utskrift och telefonvy i samma fil. Ändras något här måste svanen-instruktion.pdf skapas om (Skriv ut som PDF, A4). -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;500;700;800&display=swap">
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+:root{--navy:#071229;--navy2:#16305c;--red:#e8283c;--blue:#4f8fe8;--line:#d5deec;--dim:#4a5d7e}
+body{margin:0;font-family:Rubik,system-ui,sans-serif;color:var(--navy);font-size:9.5pt;line-height:1.32;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page{width:210mm;height:297mm;overflow:hidden;position:relative;page-break-after:always;display:flex;flex-direction:column}
+.page:last-child{page-break-after:auto}
+header{background:var(--navy);color:#fff;padding:5mm 14mm 4.5mm;display:flex;align-items:center;gap:6mm;border-bottom:2.2mm solid var(--red)}
+header img{width:20mm;height:20mm;object-fit:contain}
+.brand{font-family:Bungee,sans-serif;font-size:21pt;line-height:1}
+.brand .b{color:var(--blue)}
+.sub{font-family:Bungee,sans-serif;color:var(--red);letter-spacing:3px;font-size:9pt;margin-top:2mm}
+.lead{font-size:11pt;color:#c8d6ee;margin-top:2mm}
+header.small{padding:4mm 14mm;border-bottom-width:1.6mm}
+header.small .brand{font-size:13pt}
+main{padding:4.5mm 14mm 0;flex:1;display:flex;flex-direction:column;gap:3.5mm}
+h2{font-family:Bungee,sans-serif;font-weight:400;font-size:11.5pt;margin:0 0 1.5mm;display:flex;align-items:center;gap:3mm}
+h2 .n{background:var(--red);color:#fff;width:8mm;height:8mm;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:10pt;flex:none}
+h3{font-size:10.5pt;margin:2.5mm 0 1mm;font-weight:800}
+ol,ul{margin:0;padding-left:5mm}
+li{margin:0 0 .9mm}
+p{margin:0 0 1.5mm}
+b{font-weight:700}
+.k{display:inline-block;background:var(--navy);color:#fff;border-radius:1.4mm;padding:0 1.6mm;font-weight:700;font-size:9.4pt;white-space:nowrap}
+.k.r{background:var(--red)}.k.bl{background:var(--blue)}.k.y{background:#ffe9a8;color:#3b2a00}.k.w{background:#fff;color:var(--navy);border:1px solid var(--navy)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:6mm}
+.box{border:1px solid var(--line);border-radius:3mm;padding:3.2mm 4mm}
+.box.tint{background:#f1f5fb}
+.split{display:grid;grid-template-columns:1fr 50mm;gap:6mm;align-items:start}
+.shot{width:100%;border-radius:3mm;display:block;box-shadow:0 0 0 1px #0002}
+.cap{font-size:8.5pt;color:var(--dim);margin-top:1.2mm;text-align:center}
+.qrs{display:flex;gap:5mm}
+.qr{text-align:center;font-size:8.5pt;color:var(--dim)}
+.qr img{width:24mm;height:24mm;display:block;margin:0 auto 1mm}
+.qr b{color:var(--navy);display:block;font-size:9.5pt}
+.status{display:grid;grid-template-columns:auto 1fr;gap:1mm 3mm;font-size:9.6pt;margin-top:2mm}
+.dot{display:inline-block;width:2.6mm;height:2.6mm;border-radius:50%;margin-right:1.5mm;vertical-align:middle}
+.warn{border-left:1.4mm solid var(--red);background:#fdecee;padding:3mm 4mm;border-radius:0 2mm 2mm 0}
+footer{padding:2.5mm 14mm 5mm;font-size:8.5pt;color:var(--dim);display:flex;justify-content:space-between;border-top:1px solid var(--line);margin:0 14mm}
+footer{padding-left:0;padding-right:0}
+table{border-collapse:collapse;width:100%;font-size:9.6pt}
+td{padding:.9mm 2mm 1.2mm 0;vertical-align:top;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}
+td:first-child{font-weight:700;white-space:nowrap;width:24mm}
+.shots{display:flex;flex-direction:column;gap:2mm}
+/* Läsning i telefonen, inifrån sekretariatet */
+@media screen and (max-width:700px){
+body{font-size:16px;line-height:1.45}
+.page{width:auto;height:auto;overflow:visible}
+header{padding:16px;gap:14px}header img{width:64px;height:64px}.brand{font-size:19px}.sub{font-size:11px;letter-spacing:2px}.lead{font-size:15px}
+header.small,footer{display:none}
+main{padding:18px 16px;gap:22px}
+.cols,.split{grid-template-columns:minmax(0,1fr)!important;gap:22px}
+.box{padding:16px}h2{font-size:19px;margin-bottom:10px;gap:10px}h2 .n{width:30px;height:30px;font-size:15px}
+h3{font-size:17px;margin:16px 0 6px}ol,ul{padding-left:22px}li{margin-bottom:8px}
+.k{font-size:15px}.status,table{font-size:15px}td{padding:7px 8px 7px 0}td:first-child{width:92px}
+.qrs{flex-wrap:wrap;justify-content:space-around}.qrs .box{flex:1 0 100%!important;font-size:15px!important}
+.qr{font-size:13px}.qr img{width:120px;height:120px}.qr b{font-size:15px}
+.shot{max-width:330px;margin:0 auto}.cap{font-size:13px}
+}
+</style></head><body>
+<section class="page">
+<header><img src="emblem.webp" alt="">
+<div><div class="brand">Svanen <span class="b">Hockey</span> Games</div>
+<div class="sub">Sekretariatet · instruktion</div>
+<div class="lead">Så för tävlingsledningen protokoll i appen. Det ni sparar syns live på resultatlistan.</div></div>
+</header>
+<main>
+<div class="cols">
+<div class="box tint">
+<h2><span class="n">1</span>Logga in</h2>
+<ol>
+<li>Skanna QR-koden <b>Sekretariatet</b> nedan, eller lägg till <b>#sekretariat</b> sist i adressen.</li>
+<li>Skriv in koden och tryck <span class="k r">Logga in</span>. Telefonen kommer ihåg dig.</li>
+<li>Kolla statusen uppe till höger:</li>
+</ol>
+<div class="status">
+<span><span class="dot" style="background:#3ee0a8"></span><b>Sparat, syns live</b></span><span>Allt är som det ska.</span>
+<span><span class="dot" style="background:#ff6b6b"></span><b>Offline, sparas här</b></span><span>Skickas när nätet är tillbaka.</span>
+<span><span class="dot" style="background:#a9bbd8"></span><b>Exempel, syns inte</b></span><span>Tryck <i>Rensa och börja på riktigt</i>.</span>
+</div>
+</div>
+<div class="box">
+<h2><span class="n">2</span>Före nedsläpp</h2>
+<ul>
+<li><b>Lag</b>: lägg till lag och spelare, eller slumpa jämna lag med <b>Laggeneratorn</b>.</li>
+<li><b>Mer › Matchregler</b>: perioder, periodlängd, oavgjort och tabellpoäng.</li>
+<li><b>Mer › Turneringen</b>: tiden för nedsläpp, som styr nedräkningen (nu 23 januari kl. 11:00).</li>
+<li><b>Match › Spelschema</b>: välj format och tryck <span class="k">Skapa spelschema</span></li>
+<li><b>Mer › Dela resultatlistan</b>: <span class="k">Skriv ut QR-guide (PDF)</span> till publiken.</li>
+</ul>
+</div>
+</div>
+<div class="qrs">
+<div class="qr"><img src="qr-admin.svg" alt="QR-kod till sekretariatet"><b>Sekretariatet</b>endast tävlingsledningen</div>
+<div class="qr"><img src="qr-pub.svg" alt="QR-kod till resultatlistan"><b>Resultatlistan</b>för alla deltagare</div>
+<div class="box" style="flex:1;font-size:9.4pt;align-self:stretch">
+<h3 style="margin-top:0">Flikarna längst ner</h3>
+<table>
+<tr><td>Lag</td><td>Lag, spelare och laggenerator</td></tr>
+<tr><td>Match</td><td>Klocka, mål, utvisningar och spelschema</td></tr>
+<tr><td>Femkamp</td><td>Stoppur, grenar, resultat och publicering</td></tr>
+<tr><td>Tabell</td><td>Totalställning, ligor och prisutdelning</td></tr>
+<tr><td>Mer</td><td>Regler, Jäger, notiser, kod, arkiv och den här instruktionen</td></tr>
+</table>
+</div>
+</div>
+<div class="split" style="grid-template-columns:1fr 52mm">
+<div>
+<h2><span class="n">3</span>Under matchen</h2>
+<ol>
+<li>Tryck <span class="k w">Spela</span> på matchen i spelschemat. Utan schema: välj två lag och tryck <span class="k r">Nedsläpp!</span></li>
+<li><span class="k">Starta klockan</span> och <span class="k">Pausa klockan</span> vid avbrott. Rätta tiden med −10 s till +10 s. Tryck <span class="k r">Nästa period</span> när perioden är slut.</li>
+<li><span class="k r">MÅL</span> Välj målskytt och sedan assist, eller <i>Ingen assist, bara mål</i>.</li>
+<li><span class="k bl">UTV</span> Välj spelare, minuter och orsak. Tryck <span class="k r">Skriv in</span> Utvisningstiden räknas ner på tavlan.</li>
+<li><span class="k y">OJ!</span> Tillsägelse: välj spelare och orsak. Räknas i Syndabocksligan.</li>
+<li><span class="k w">JÄGER</span> Startar en Jäger-paus direkt. Annars kommer en slumpad paus medan klockan går.</li>
+<li><span class="k r">Slutsignal</span> Tryck <b>två gånger</b> för att bekräfta. Vid oavgjort frågar appen vem som vann, om reglerna kräver en vinnare.</li>
+</ol>
+<h3>Ångra och rätta</h3>
+<ul>
+<li>Fel tryck? Tryck <b>Ångra</b> i rutan som syns några sekunder.</li>
+<li>Senare: ta bort raden med <b>✕</b> under <b>Händelser</b>.</li>
+<li>Avslutad match: tryck på resultatet och sedan på <b>Öppna matchen igen</b>.</li>
+</ul>
+</div>
+<div><img class="shot" src="match.webp" alt="Skärmbild av en pågående match"><div class="cap">En match pågår</div></div>
+</div>
+</main>
+<footer><span>Svanen Hockey Games · Ludvika/Marnäs · nedsläpp lördag 23 januari kl. 11:00</span><span>Sida 1 av 2</span></footer>
+</section>
+
+<section class="page">
+<header class="small"><div class="brand">Svanen <span class="b">Hockey</span> Games</div><div class="sub" style="margin:0 0 0 auto">Sekretariatet · instruktion</div></header>
+<main>
+<div class="split" style="grid-template-columns:1fr 51mm">
+<div>
+<h2><span class="n">4</span>Femkampen</h2>
+<h3>Ställ in grenen innan den körs</h3>
+<ul>
+<li>Skriv namnet, välj typ och tryck <span class="k">Lägg till gren</span> Typerna är <b>Poäng direkt, Tid, Avstånd, Antal rätt</b> och <b>Annat mått</b>.</li>
+<li>Tryck på raden under namnet för att ändra poängen: en ruta per placering (1:a, 2:a, 3:a …) eller poäng per enhet, t.ex. 1 p per rätt.</li>
+</ul>
+<h3>Skriv in resultaten</h3>
+<ul>
+<li>Tid skrivs <b>1:23,4</b> eller <b>83,4</b>. Poäng och placering räknas ut direkt, och lika resultat ger samma poäng.</li>
+<li><b>Stoppur</b> överst i fliken: tryck <span class="k r">Tid!</span> vid varje målgång och välj vem det var. <b>⏱</b> hämtar sedan lagets senaste tid. Stoppuret finns bara på den telefon som startade det.</li>
+</ul>
+<h3>Publicera</h3>
+<ul>
+<li>Nya grenar är <b>dolda</b> för publiken. Tryck på <b>Dold</b> så att det står <b>Publicerad</b>.</li>
+<li>Bocka ur <b>Visa totalställningen på resultatlistan</b> för att spara spänningen till prisutdelningen.</li>
+</ul>
+<h3>Synder &amp; justeringar</h3>
+<ul>
+<li>Längst ner i fliken: <span class="k">− Dra av</span> eller <span class="k">+ Ge</span> poäng med en anledning, eller <b>Ge tillsägelse i femkampen</b>.</li>
+</ul>
+</div>
+<div class="shots"><img class="shot" src="gren.webp" alt="Skärmbild av en gren på tid"><img class="shot" src="publicera.webp" alt="Skärmbild av publiceringsrutan"></div>
+</div>
+
+<div class="split" style="grid-template-columns:1fr 40mm">
+<div style="display:flex;flex-direction:column;gap:3.5mm">
+<div class="warn">
+<h2><span class="n">5</span>Två telefoner och dåligt nät</h2>
+<ul>
+<li>Två kan mata in samtidigt. Appen slår ihop det ni skriver.</li>
+<li><b>Bestäm vem som skriver in målen.</b> Samma mål på båda telefonerna räknas två gånger.</li>
+<li>Den slumpade Jäger-pausen kommer på telefonen som startade klockan.</li>
+<li>Appen startar även utan nät. <b>Logga in en gång med nät på varje telefon före turneringen</b>, på samma sätt som ni ska öppna den sedan (hemskärmen eller webbläsaren).</li>
+</ul>
+</div>
+<div class="box">
+<h2><span class="n">6</span>Notiser till publiken</h2>
+<ul>
+<li>Var och en väljer själv vad de vill få. Frågan kommer när nedräkningen är slut, och valen ändras under <b>Notiser</b> på resultatlistan.</li>
+<li>Ni behöver inte skicka något. Notiserna går ut av sig själva efter några sekunder, så ett mål som ångras direkt hinner inte ut.</li>
+<li><b>Nästa match startar snart</b> kräver ett spelschema.</li>
+<li>På iPhone måste Svanen ligga på hemskärmen.</li>
+</ul>
+</div>
+</div>
+<div><img class="shot" src="notiser.webp" alt="Skärmbild av notisvalen"><div class="cap">Publikens val</div></div>
+</div>
+
+<div class="cols" style="grid-template-columns:1fr 1fr 1fr;gap:4mm">
+<div class="box tint">
+<h2><span class="n">7</span>Jäger</h2>
+<ul>
+<li>Knappen <b>Jäger-paus</b> finns i alla flikar. Avsluta med <b>Skål! Shoten är tagen</b>.</li>
+<li>Intervall och ljud: <b>Mer › Jäger-paus</b>. Spotify måste spela på en annan enhet än er telefon.</li>
+</ul>
+</div>
+<div class="box tint">
+<h2><span class="n">8</span>Priser</h2>
+<ul>
+<li><b>Tabell › Prisutdelning</b>: tryck <span class="k r">Starta</span> och sedan <span class="k r">Avslöja!</span> för ett pris i taget.</li>
+<li>Totalen är hockey + femkamp + justeringar.</li>
+</ul>
+</div>
+<div class="box tint">
+<h2><span class="n">9</span>Efteråt</h2>
+<ul>
+<li><b>Mer › Arkiv</b>: ta en säkerhetskopia och tryck <b>Arkivera 2027 och starta nytt år</b>.</li>
+<li>Året finns kvar på resultatlistan.</li>
+</ul>
+</div>
+</div>
+</main>
+<footer><span>Koden byts under Mer › Inloggning. Då loggas de andra telefonerna ut.</span><span>Sida 2 av 2</span></footer>
+</section>
+</body></html>
