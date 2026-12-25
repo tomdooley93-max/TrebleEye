@@ -76,7 +76,7 @@ input[type=number]{font-variant-numeric:tabular-nums}
 /* Flikar */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(5,12,28,.95);backdrop-filter:blur(8px);border-top:1px solid var(--line);
 padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));display:flex;justify-content:center}
-nav.tabs .in{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;width:100%;max-width:620px}
+nav.tabs .in{display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;width:100%;max-width:620px}
 nav.tabs button{padding:8px 2px;border-radius:10px;font-size:12px;font-weight:700;color:var(--dim);display:flex;flex-direction:column;align-items:center;gap:3px}
 nav.tabs button svg{width:24px;height:24px}
 nav.tabs button[aria-current=page]{color:#fff;background:var(--amber)}
@@ -302,6 +302,9 @@ const lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(
 const isAdmin=location.hash==="#sekretariat";
 const viewYear=(location.hash.match(/^#ar(\d{4})$/)||[])[1]||null,viewMara=location.hash==="#maraton";
 let PIN=isAdmin?lsGet(KEY+"-pin"):null;
+// Funktionärer för bara matchprotokoll. Servern håller i begränsningen (svanen_save_staff), vyerna följer den.
+let staff=isAdmin&&lsGet(KEY+"-role")==="staff";
+function setRole(x){staff=x==="staff";lsSet(KEY+"-role",staff?"staff":null);ui.staffOn=undefined;if(staff)ui.openMatch=null}
 let S=null,loaded=false,netErr=false;
 if(isAdmin){try{S=JSON.parse(lsGet(KEY)||"null")}catch(e){S=null}if(!S||!S.teams)S=demo()}
 let ui={tab:"match",openMatch:null};
@@ -361,9 +364,13 @@ async function push(){
 if(sync.busy)return;sync.busy=true;clearTimeout(sync.timer);
 try{while(PIN&&sync.pending){
 const snap=JSON.stringify(S);if(!sync.sent.includes(snap))sync.sent=sync.sent.concat(snap).slice(-5);
-const r=await rpc("svanen_save2",{p_pin:PIN,p_state:JSON.parse(snap),p_base:base?base.rev:null});
+const r=await rpc(staff?"svanen_save_staff":"svanen_save2",{p_pin:PIN,p_state:JSON.parse(snap),p_base:base?base.rev:null});
 sync.seen=Date.parse(r.at);
-if(r.ok){setBase(JSON.parse(snap),r.at);if(JSON.stringify(S)===snap){sync.pending=false;lsSet(KEY+"-dirty",null);setSync("ok")}}
+if(r.ok&&r.state){// Servern tog inte med allt: rätta till läget här, men behåll det som hunnit matas in sedan dess
+const sent=JSON.parse(snap),done=JSON.stringify(S)===snap;S=mergeStates(sent,clone(S),r.state);setBase(r.state,r.at);
+if(done){sync.pending=false;lsSet(KEY+"-dirty",null);setSync("ok")}
+if(isBusy())sync.stale=true;else render()}
+else if(r.ok){setBase(JSON.parse(snap),r.at);if(JSON.stringify(S)===snap){sync.pending=false;lsSet(KEY+"-dirty",null);setSync("ok")}}
 else{// Någon annan har sparat. Är det vår egen sparning som kom fram utan svar räknas den som bas.
 const own=sync.sent.some(x=>same(JSON.parse(x),r.state));
 S=mergeStates(own?r.state:base&&base.state,clone(S),r.state);setBase(r.state,r.at);
@@ -382,7 +389,7 @@ try{
 const row=await fetchServer();netErr=false;
 if(isAdmin){
 if(!PIN)return;
-if(!row){if(!S.demo&&!sync.pending)queuePush();else if(sync.status!=="saving")setSync("ok");return}
+if(!row){if(staff)setSync("ok");else if(!S.demo&&!sync.pending)queuePush();else if(sync.status!=="saving")setSync("ok");return}
 const t=Date.parse(row.updated_at);
 if(sync.pending){if(sync.status==="offline")push();return}
 if(sync.seen==null||t>sync.seen){if(isBusy()&&sync.seen!=null)return;S=row.state;sync.seen=t;setBase(S,row.updated_at);saveLocal();render()}
@@ -395,7 +402,7 @@ prevGoals=g;render();
 }
 }catch(e){netErr=true;if(isAdmin)setSync("offline");else{loaded=true;render()}}
 }
-function logout(msg){PIN=null;lsSet(KEY+"-pin",null);render();if(msg)toast(msg)}
+function logout(msg){PIN=null;lsSet(KEY+"-pin",null);setRole(null);render();if(msg)toast(msg)}
 const team=id=>S.teams.find(t=>t.id===id);
 function player(pid){for(const t of S.teams){const p=t.players.find(p=>p.id===pid);if(p)return{p,t}}return null}
 const pname=pid=>{const x=player(pid);return x?x.p.name:"Okänd"};
@@ -480,21 +487,24 @@ fem:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
 tab:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 4v16"/></svg>',
 set:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>'
 };
+const SND_IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 9a4.2 4.2 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg>';
+const STAFF_TABS=[["match","Match",I.match],["ljud","Ljud",SND_IC]];
 const TABS=[["lag","Lag",I.lag],["match","Match",I.match],["femkamp","Femkamp",I.fem],["tabell","Tabell",I.tab],["mer","Mer",I.set]];
 function header(){
 if(!isAdmin)return`<span class="brand" style="font-size:16px">Resultat <span class="sw">live</span></span>${S?`<span class="chip" style="margin-left:auto"><span class="dot" style="background:${netErr?"var(--red)":"var(--mint)"}"></span>${netErr?"Tappat anslutningen":"Live"}</span><button class="btn small" data-act="notis">Notiser</button>`:""}`;
-return`<div class="brand">Svanen <span class="sw">Hockey</span> Games<small>Sekretariatet</small></div>${PIN?`<div class="row" style="justify-content:flex-end">${syncChip()}<button class="btn small pink" data-act="jagerNow">Jäger-paus</button></div>`:""}`;
+return`<div class="brand">Svanen <span class="sw">Hockey</span> Games<small>${PIN&&staff?"Funktionär":"Sekretariatet"}</small></div>${PIN?`<div class="row" style="justify-content:flex-end">${syncChip()}<button class="btn small pink" data-act="jagerNow">Jäger-paus</button></div>`:""}`;
 }
 function render(){
 $("#top").innerHTML=header();
 if(!isAdmin){$("#nav").hidden=true;$("#app").innerHTML=vPublic();document.body.classList.toggle("cdmode",!!$("#cd"));askNotis();return}
 if(!PIN){$("#nav").hidden=true;$("#app").innerHTML=vLogin();return}
 $("#nav").hidden=false;
-$("#tabs").innerHTML=TABS.map(([k,l,ic])=>`<button data-act="tab" data-k="${k}" ${ui.tab===k?'aria-current="page"':""}>${ic}${l}</button>`).join("");
-let h=S.demo?`<div class="banner"><span>Det här är exempellag så att du ser hur allt fungerar. Deltagarna ser ingenting förrän du rensar och lägger in era egna lag.</span><button class="btn small" data-act="arm" data-do="wipe">Rensa och börja på riktigt</button></div>`:"";
+if(staff&&!STAFF_TABS.some(t=>t[0]===ui.tab))ui.tab="match";
+$("#tabs").innerHTML=(staff?STAFF_TABS:TABS).map(([k,l,ic])=>`<button data-act="tab" data-k="${k}" ${ui.tab===k?'aria-current="page"':""}>${ic}${l}</button>`).join("");
+let h=S.demo&&staff?`<div class="banner"><span>Turneringen är inte inlagd än, eller så saknas nät. Lagen kommer hit av sig själva.</span></div>`:S.demo?`<div class="banner"><span>Det här är exempellag så att du ser hur allt fungerar. Deltagarna ser ingenting förrän du rensar och lägger in era egna lag.</span><button class="btn small" data-act="arm" data-do="wipe">Rensa och börja på riktigt</button></div>`:"";
 {const cm=curMatch();if(cm&&!(ui.tab==="match"&&!ui.openMatch)){const H=team(cm.home),A=team(cm.away),[a1,b1]=score(cm);
 h+=`<div class="minibar"><button class="ms" data-act="tab" data-k="match" style="all:unset;cursor:pointer;font-weight:800;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(H?.name)} ${a1}–${b1} ${esc(A?.name)}</button><span class="mt" id="mclock">${fmt(pClock(cm,elapsed(cm)))}</span><button class="btn small ${cm.clock.running?"":"mint"}" data-act="clock" data-cur="1">${cm.clock.running?"Paus":"Start"}</button></div>`}}
-h+=({lag:vLag,match:vMatch,femkamp:vFem,tabell:vTabell,mer:vMer}[ui.tab]||vMatch)();
+h+=({lag:vLag,match:vMatch,femkamp:vFem,tabell:vTabell,mer:vMer,ljud:vStaff}[ui.tab]||vMatch)();
 $("#app").innerHTML=h;
 }
 function teamDot(t){return`<span class="dot" style="background:${esc(t?t.color:"#56657f")}"></span>`}
@@ -545,7 +555,7 @@ const nm=(id,ref)=>id?`${teamDot(team(id))} ${esc(team(id)?.name)}`:`<span class
 const right=m&&m.status==="done"?(ro?`<span class="res">${resLabel(m)}</span>`:`<button class="res" data-act="openMatch" data-id="${m.id}" aria-label="Öppna matchen" style="text-decoration:underline dotted;text-underline-offset:4px">${resLabel(m)}</button>`):live?`<span class="live">PÅGÅR</span>`:(!ro&&h&&a&&!curMatch()?`<button class="btn small mint" data-act="playFx" data-id="${f.id}">Spela</button>`:`<span class="muted">${f.no}</span>`);
 return`<div class="card matchcard" style="padding:10px 12px"><span style="min-width:0"><span class="muted" style="font-size:12px;display:block">${f.no}. ${esc(f.stage)}</span>${nm(h,f.home)} – ${nm(a,f.away)}</span>${right}</div>`}
 function vSched(ro){
-if(!S.sched){if(ro)return"";const n=S.teams.length,al=fmtAllowed(n),sg=suggestFmt(n);
+if(!S.sched){if(ro||staff)return"";const n=S.teams.length,al=fmtAllowed(n),sg=suggestFmt(n);
 return`<h2>Spelschema</h2><form class="card stack" data-form="mkSched"><p class="muted" style="margin:0">${n} lag. Välj format så slumpas ordningen fram.</p>
 <label class="row">Format <select id="schFmt" style="flex:1">${al.map(k=>`<option value="${k}" ${k===sg?"selected":""}>${FORMATS[k]}</option>`).join("")}</select></label>
 <label class="row">Antal möten i gruppspelet <select id="schMeet" style="width:auto">${[1,2,3].map(k=>`<option ${k===(n===2?3:1)?"selected":""}>${k}</option>`).join("")}</select></label>
@@ -554,7 +564,7 @@ const fx=S.sched.fixtures,left=fx.filter(f=>!fxDone(f)).length;
 let h=`<h2>Spelschema</h2><p class="muted" style="margin-top:-4px">${esc(FORMATS[S.sched.fmt])} · ${fx.length-left} av ${fx.length} spelade</p>`;
 if(S.sched.fmt==="grp"&&ro!=="list")h+=`<div class="grid2">${["A","B"].map(g=>`<div><h3 style="margin-top:0">Grupp ${g}</h3>${miniTable(groupTable(g))}</div>`).join("")}</div>`;
 h+=`<div class="stack" style="margin-top:10px">${fx.map(f=>fxRow(f,ro)).join("")}</div>`;
-if(!ro)h+=`<div class="row" style="margin-top:10px"><button class="btn small ghost danger" data-act="arm" data-do="delSched">Ta bort spelschemat</button></div>`;
+if(!ro&&!staff)h+=`<div class="row" style="margin-top:10px"><button class="btn small ghost danger" data-act="arm" data-do="delSched">Ta bort spelschemat</button></div>`;
 const fin=fx.find(f=>f.stage==="Final"),fm=fin&&fxMatch(fin);
 if(fm&&fm.status==="done"&&winnerOf(fm))h=`<div class="jalert" style="background:radial-gradient(circle at 30% 30%,#6b520f,#281d06);border-color:var(--amber)"><div class="k">MÄSTARE!</div><div class="who" style="font-size:clamp(24px,7.5vw,48px);overflow-wrap:normal;word-break:normal">${esc(team(winnerOf(fm))?.name)}</div></div>`+h;
 else if(!fin&&left===0&&fx.length){const t=(S.sched.fmt==="grp"?null:groupTable("*")[0]);if(t)h=`<div class="jalert" style="background:radial-gradient(circle at 30% 30%,#6b520f,#281d06);border-color:var(--amber)"><div class="k">MÄSTARE!</div><div class="who" style="font-size:clamp(24px,7.5vw,48px);overflow-wrap:normal;word-break:normal">${esc(t.t.name)}</div></div>`+h}
@@ -569,7 +579,7 @@ function vMatch(){
 const m=ui.openMatch?S.matches.find(x=>x.id===ui.openMatch):curMatch();
 if(m)return vLive(m);
 let h=(S.sched&&S.teams.length>=2?vSched(false):"")+`<h2>${S.sched?"Fri match":"Ny match"}</h2>`;
-if(S.teams.length<2)return h+`<div class="empty">Lägg in minst två lag under <b>Lag</b> först.</div>`;
+if(S.teams.length<2)return h+`<div class="empty">${staff?"Tävlingsledningen har inte lagt in lagen än.":"Lägg in minst två lag under <b>Lag</b> först."}</div>`;
 const a=ui.pair?ui.pair[0]:S.teams[0].id,b=ui.pair?ui.pair[1]:S.teams[1].id;
 h+=`<form class="card stack" data-form="newMatch">
 <div class="row" style="flex-wrap:nowrap"><select id="mh">${teamOptions(a)}</select><span class="mid" style="font-family:var(--display);color:var(--dim)">VS</span><select id="ma">${teamOptions(b)}</select></div>
@@ -606,9 +616,11 @@ ${S.settings.autoJager?`<p class="muted">Slumpad Jäger-paus är på: den kommer
 x+=`<h3>Händelser</h3>`;
 const evs=m.events.slice().reverse();
 x+=evs.length?`<ul class="log">${evs.map(e=>evRow(e,m)).join("")}</ul>`:`<div class="empty">Inget har hänt än. Släpp pucken!</div>`;
+// En funktionär får bara ta bort en match som startats av misstag, innan något har förts in
+const delB=`<button class="btn ghost danger" data-act="arm" data-do="delMatch">Radera match</button>`;
 x+=`<div class="row" style="margin-top:16px;justify-content:space-between">`+(done
-?`<button class="btn" data-act="closeMatch">Tillbaka</button><button class="btn" data-act="reopen">Öppna matchen igen</button><button class="btn ghost danger" data-act="arm" data-do="delMatch">Radera match</button>`
-:`<button class="btn ghost danger" data-act="arm" data-do="delMatch">Radera match</button><button class="btn primary" data-act="arm" data-do="endMatch">Slutsignal</button>`)+`</div>`;
+?`<button class="btn" data-act="closeMatch">Tillbaka</button><button class="btn" data-act="reopen">Öppna matchen igen</button>${staff?"":delB}`
+:`${staff&&m.events.length?"<span></span>":delB}<button class="btn primary" data-act="arm" data-do="endMatch">Slutsignal</button>`)+`</div>`;
 return x;
 }
 function evRow(e,m,ro){
@@ -808,7 +820,7 @@ if(img.complete)go();else{img.onload=img.onerror=go}}
 addEventListener("afterprint",()=>document.body.classList.remove("printing"));
 function vLogin(){
 return`<div class="card stack" style="max-width:420px;margin:30px auto;text-align:center">
-<img class="emblem sm" src="emblem.webp" alt="" width="1254" height="1254" style="margin:0 auto"><h2 style="margin:0">Tävlingsledningen</h2><p style="margin:0;font-weight:700">Endast för tävlingsledningen</p><p class="muted" style="margin:0">Skriv in koden för att föra protokoll.</p>
+<img class="emblem sm" src="emblem.webp" alt="" width="1254" height="1254" style="margin:0 auto"><h2 style="margin:0">Sekretariatet</h2><p style="margin:0;font-weight:700">Endast för tävlingsledning och funktionärer</p><p class="muted" style="margin:0">Skriv in din kod. Den avgör vad du kan göra.</p>
 <form class="stack" data-form="login"><input type="text" id="pin" placeholder="Kod" autocomplete="off" autocapitalize="off" spellcheck="false" style="text-align:center;font-size:20px;letter-spacing:2px"><button class="btn primary">Logga in</button></form>
 <a href="#" class="muted">Till resultatlistan</a></div>`;
 }
@@ -848,7 +860,7 @@ if(done.length)h+=`<h2>Alla matcher</h2><div class="stack">`+done.map(x=>{const 
 return h}
 function vPublic(){
 const yrs=(S&&S.archive||[]).map(a=>a.year);
-const foot=`<div class="foot">${yrs.length?`<div class="yrs"><span class="muted">Tidigare år:</span> ${yrs.map(y=>`<a href="#ar${y}">${y}</a>`).join(" ")} <a href="#maraton">Maratontabell</a></div>`:""}<a href="#sekretariat">Tävlingsledning</a></div>`;
+const foot=`<div class="foot">${yrs.length?`<div class="yrs"><span class="muted">Tidigare år:</span> ${yrs.map(y=>`<a href="#ar${y}">${y}</a>`).join(" ")} <a href="#maraton">Maratontabell</a></div>`:""}<a href="#sekretariat">Tävlingsledning och funktionärer</a></div>`;
 if(viewMara&&loaded&&S)return vMaraton()+foot;
 if(viewYear&&loaded&&S){const a=(S.archive||[]).find(x=>String(x.year)===viewYear);if(!a)return`<div class="empty">Hittar inget arkiv för ${esc(viewYear)}. <a href="#">Till resultatlistan</a></div>`+foot;const cur=S;S=a.state;try{return vArchive(a.year)+foot}finally{S=cur}}
 const hero=sm=>`<img class="emblem${sm?" sm":""}" src="emblem.webp" alt="Svanen Hockey Games Ludvika" width="1254" height="1254">`;
@@ -906,7 +918,15 @@ ${g?`<div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(170p
 function publicUrl(){return location.origin+location.pathname}
 function qrSvg(url){try{const q=qrcode(0,"M");q.addData(url);q.make();return q.createSvgTag({cellSize:6,margin:2,scalable:true})}catch(e){return`<img alt="QR-kod till resultatlistan" width="280" height="280" style="display:block;width:100%;height:auto" src="https://api.qrserver.com/v1/create-qr-code/?size=400x400&margin=8&data=${encodeURIComponent(url)}">`}}
 function sec(k,title,hint,body,open){const o=ui.sec&&k in ui.sec?ui.sec[k]:open;return`<details class="card sec" data-sec="${k}" ${o?"open":""}><summary><span><b>${title}</b>${hint?`<small>${hint}</small>`:""}</span></summary><div class="stack sec-in">${body}</div></details>`}
+function vStaff(){return`<div class="card stack" style="margin-top:14px">${vSnd().replace('<h3 style="margin:10px 0 0">Ljud</h3>','<h2 style="margin:0">Ljud vid Jäger-paus</h2>')}</div>
+<div class="card stack" style="margin-top:12px"><h3 style="margin:0">Du är inloggad som funktionär</h3>
+<p class="muted" style="margin:0">Du kan starta matcher, sköta klockan och föra in mål, utvisningar, tillsägelser och Jäger-pauser. Allt annat sköter tävlingsledningen.</p>
+<div class="row"><a class="btn" href="${esc(publicUrl())}" target="_blank" rel="noopener">Visa resultatlistan</a><button class="btn ghost danger" data-act="logout">Logga ut</button></div></div>`}
+function staffState(){const on=ui.staffOn;return on==null?"":on?"Funktionärskoden är på.":"Ingen funktionärskod är satt än."}
+function askStaffOn(){if(ui.staffOn!==undefined)return;ui.staffOn=null;const show=v=>{ui.staffOn=v;const e=$("#staffOn");if(e)e.textContent=staffState();const o=$("#staffOff");if(o)o.hidden=!v};
+rpc("svanen_login",{p_pin:PIN}).then(j=>show(!!j.staff)).catch(()=>{ui.staffOn=undefined})}
 function vMer(){
+askStaffOn();
 const s=S.settings,f=fmtS(),row=(l,inp)=>`<label class="row" style="justify-content:space-between;flex-wrap:nowrap"><span>${l}</span>${inp}</label>`,num=(id,k,v,min)=>`<input type="number" inputmode="numeric" id="${id}" value="${esc(v)}" ${min!=null?`min="${min}"`:""} data-change="set" data-k="${k}" style="width:5em">`;
 const tieL={draw:"oavgjort står sig",ot:"sudden death + straffar",so:"straffar direkt"}[f.tie];
 const sndL={jingle:"trumvirvel",file:"egen låt",spotify:"Spotify",off:"inget ljud"}[SND.mode];
@@ -937,8 +957,14 @@ h+=sec("share","Dela resultatlistan","QR-kod, utskrift och länk",
 h+=sec("notis","Notiser","Publiken väljer själv vad de vill få",
 `<p class="muted" style="margin:0">Frågan kommer som första steg när nedräkningen är slut. Notiserna skickas av sig själva när ni för protokoll. "Nästa match" skickas när matchen före är slut och kräver ett spelschema.</p>
 <div class="row"><button class="btn" data-act="notis">Välj notiser på den här enheten</button></div>`,false);
-h+=sec("login","Inloggning","Byt kod eller logga ut",
-`<form class="row" data-form="newPin" style="flex-wrap:nowrap"><input type="text" id="newPin" placeholder="Ny kod (minst 6 tecken)" autocomplete="off" style="flex:1"><button class="btn">Byt kod</button></form>
+h+=sec("login","Inloggning","Koder för ledning och funktionärer, logga ut",
+`<h3 style="margin:0">Funktionärer</h3>
+<p class="muted" style="margin:0">En egen kod för domare och den som sköter ljudet. Den kommer bara åt matchprotokollet och ljudet, och används på samma inloggningssida.</p>
+<p style="margin:0;font-weight:700" id="staffOn">${staffState()}</p>
+<form class="row" data-form="staffPin" style="flex-wrap:nowrap"><input type="text" id="staffPin" placeholder="Minst 6 tecken" aria-label="Funktionärskod" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1;min-width:0"><button class="btn">Spara kod</button></form>
+<div class="row"><button class="btn small ghost danger" id="staffOff" data-act="arm" data-do="staffOff" ${ui.staffOn?"":"hidden"}>Stäng av funktionärskoden</button></div>
+<h3 style="margin:10px 0 0">Tävlingsledningen</h3>
+<form class="row" data-form="newPin" style="flex-wrap:nowrap"><input type="text" id="newPin" placeholder="Ny kod (minst 6 tecken)" autocomplete="off" style="flex:1"><button class="btn">Byt kod</button></form>
 <p class="muted" style="margin:0">Gäller för alla i tävlingsledningen. Andra inloggade enheter loggas ut när de sparar nästa gång.</p>
 <div class="row"><button class="btn ghost danger" data-act="logout">Logga ut på den här enheten</button></div>`,false);
 h+=sec("data","Arkiv, nollställ och säkerhetskopia",(S.archive||[]).length?"Arkiverade år: "+S.archive.map(a=>a.year).join(", "):"Avsluta året, börja om eller spara undan data",
@@ -1061,6 +1087,7 @@ const m=ui.openMatch?S.matches.find(x=>x.id===ui.openMatch):curMatch();
 switch(what){
 case"wipe":{const keep=S.demo?null:S.settings,arc=S.archive;S={...demo(),demo:false,teams:[],matches:[],warns:[]};if(keep)S.settings=keep;if(arc)S.archive=arc}S.fk.scores={};ui={tab:"lag",openMatch:null};toast("Rent bord. Lägg in era lag!");break;
 case"delTeam":if(S.matches.some(x=>x.home===id||x.away===id)||(S.sched&&S.sched.fixtures.some(f=>f.home===id||f.away===id))){toast("Laget finns i matcher eller spelschemat. Ta bort dem först.");return}S.teams=S.teams.filter(t=>t.id!==id);break;
+case"staffOff":setStaffPin(null);return;
 case"statsReset":resetStats();return;
 case"genApply":if(ui.gen)genApply();break;
 case"delSched":delete S.sched;break;
@@ -1160,6 +1187,8 @@ case"copy":{const t=$("#backup");navigator.clipboard?.writeText(t.value).then(()
 case"import":try{const d=JSON.parse($("#backup").value);if(!d.teams)throw 0;S=d;save();render();toast("Inläst")}catch(e){toast("Texten gick inte att läsa in")}break;
 }
 });
+function setStaffPin(n){rpc("svanen_set_staff_pin",{p_pin:PIN,p_new:n}).then(()=>{ui.staffOn=!!n;render();toast(n?"Funktionärskoden är sparad":"Funktionärskoden är avstängd")})
+.catch(e=>toast(e.code==="28000"?"Din kod gäller inte längre":e.code==="P0001"?e.message:"Gick inte att spara koden. Har du nät?"))}
 function saveGoal(){
 const t=team(pick.team),e=addEv({type:"goal",player:pick.player,team:pick.team,assist:pick.assist||null}),m=curMatch();
 if(m&&m.period==="OT"&&m.clock.running){m.clock.ms=elapsed(m);m.clock.running=false;save()}
@@ -1168,10 +1197,11 @@ closeLayer();render();goalFlash(t);toast(m&&m.period==="OT"?"Sudden death! "+pna
 document.addEventListener("submit",ev=>{
 ev.preventDefault();const f=ev.target,k=f.dataset.form,id=f.dataset.id;
 if(k==="login"){const code=$("#pin").value.trim();if(!code)return;const b=f.querySelector("button");b.disabled=true;b.textContent="Kollar…";
-rpc("svanen_check",{p_pin:code}).then(ok=>{if(ok){PIN=code;lsSet(KEY+"-pin",code);sync.seen=null;render();toast("Välkommen in i sekretariatet!");poll()}else{toast("Fel kod");b.disabled=false;b.textContent="Logga in"}})
+rpc("svanen_login",{p_pin:code}).then(j=>{if(j&&j.role){PIN=code;lsSet(KEY+"-pin",code);setRole(j.role);sync.seen=null;render();toast(staff?"Välkommen! Du är inloggad som funktionär.":"Välkommen in i sekretariatet!");if(sync.pending)push();else poll()}else{toast("Fel kod");b.disabled=false;b.textContent="Logga in"}})
 .catch(()=>{toast("Kommer inte åt servern. Har du nät?");b.disabled=false;b.textContent="Logga in"});return}
 if(k==="newPin"){const n=$("#newPin").value.trim();if(n.length<6){toast("Minst 6 tecken");return}
-rpc("svanen_set_pin",{p_old:PIN,p_new:n}).then(()=>{PIN=n.toLowerCase();lsSet(KEY+"-pin",PIN);$("#newPin").value="";toast("Koden är bytt")}).catch(e=>toast(e.code==="28000"?"Din gamla kod gäller inte":"Gick inte att byta kod"));return}
+rpc("svanen_set_pin",{p_old:PIN,p_new:n}).then(()=>{PIN=n.toLowerCase();lsSet(KEY+"-pin",PIN);$("#newPin").value="";toast("Koden är bytt")}).catch(e=>toast(e.code==="28000"?"Din gamla kod gäller inte":e.code==="P0001"?e.message:"Gick inte att byta kod"));return}
+if(k==="staffPin"){const n=$("#staffPin").value.trim();if(n.length<6){toast("Minst 6 tecken");return}setStaffPin(n);return}
 if(k==="addTeam"){const v=$("#newTeam").value.trim();if(!v)return;S.teams.push({id:uid(),name:v,color:COLORS[S.teams.length%COLORS.length],players:[]})}
 if(k==="addPlayer"){const n=$("#pn-"+id).value.trim();if(!n)return;team(id).players.push({id:uid(),name:n,nr:$("#pnr-"+id).value.trim()});save();render();$("#pn-"+id)?.focus();return}
 if(k==="newMatch"){const h=$("#mh").value,a=$("#ma").value;if(h===a){toast("Välj två olika lag");return}if(curMatch()){toast("En match pågår redan");return}
@@ -1250,7 +1280,7 @@ rpc("svanen_hit",{p_dev:devId,p_page:isAdmin?"sekretariat":viewYear?"arkiv":view
 let brandTaps=[];
 function brandTap(){const t=Date.now();brandTaps=brandTaps.filter(x=>t-x<2500);brandTaps.push(t);if(brandTaps.length>=7){brandTaps=[];openStats()}}
 /* touchend stoppas så att iOS inte tolkar snabba tryck som zoom. Då uteblir click, som bara används för mus. */
-if(isAdmin){const top=$("#top"),skip=e=>e.target.closest("button,a");
+if(isAdmin){const top=$("#top"),skip=e=>staff||e.target.closest("button,a");
 top.addEventListener("touchend",e=>{if(skip(e)||!e.cancelable)return;e.preventDefault();brandTap()},{passive:false});
 top.addEventListener("click",e=>{if(!skip(e))brandTap()})}
 let lockY=null;
@@ -1276,7 +1306,7 @@ return`<p class="muted" style="margin-top:0">${since?`Räknat sedan ${since}. `:
 <h3 style="margin:18px 0 4px">Var de tittar (enheter)</h3>${bars(d.pages,{publik:"Resultatlistan",arkiv:"Årsarkivet",maraton:"Maratontabellen",sekretariat:"Sekretariatet"})}
 <h3 style="margin:18px 0 4px">Telefon eller dator (enheter)</h3>${bars(d.os,{iphone:"iPhone/iPad",android:"Android",dator:"Dator",annat:"Annat"})}
 <p class="muted" style="margin:6px 0 0">${n(d.pwa)} av ${n(d.devices)} enheter har öppnat appen från hemskärmen.</p>
-${Object.keys(d.tabs||{}).length?`<h3 style="margin:18px 0 4px">Flikar i sekretariatet (öppningar)</h3>${bars(d.tabs,{lag:"Lag",match:"Match",femkamp:"Femkamp",tabell:"Tabell",mer:"Mer"})}`:""}
+${Object.keys(d.tabs||{}).length?`<h3 style="margin:18px 0 4px">Flikar i sekretariatet (öppningar)</h3>${bars(d.tabs,{lag:"Lag",match:"Match",femkamp:"Femkamp",tabell:"Tabell",mer:"Mer",ljud:"Ljud (funktionär)"})}`:""}
 <p class="muted" style="font-size:12px;margin-top:16px">Din enhet räknas inte medan statistikkoden är sparad här.</p>
 <div class="row" style="justify-content:space-between;margin-top:12px"><button class="btn small" id="stOut">Glöm koden här</button><button class="btn primary" id="stR">Uppdatera</button></div>
 <h3 style="margin:28px 0 4px">Nollställ</h3><p class="muted" style="margin:0 0 10px">Börjar räkna från noll. Det går inte att ångra här i appen.</p>
