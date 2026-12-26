@@ -127,6 +127,14 @@ padding:calc(10px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-r
 .stats .sb{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
 padding:14px max(16px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 .stats .sb>div{max-width:688px;margin:0 auto}
+/* Rutnät dag × klockslag i trafikvyn */
+.hm{table-layout:fixed;border-collapse:separate;border-spacing:2px;background:none;margin-top:6px}
+.hm th,.hm td{padding:0;border:0;background:none;height:26px;text-align:center;vertical-align:middle;font-size:12px;letter-spacing:0;text-transform:none;color:var(--dim);font-weight:400}
+.hm thead th{height:18px;font-size:11px}
+.hm tr>:first-child{width:62px;text-align:left;white-space:nowrap}
+.hm td{border-radius:4px;background:rgba(255,255,255,.05);font-weight:700}
+.hm.xs td{font-size:9px}
+.hm .l1{background:#1c3a6b;color:#fff}.hm .l2{background:#2d5a9e;color:#fff}.hm .l3{background:#4f8fe8;color:#071229}.hm .l4{background:#a9cbff;color:#071229}
 /* Notisvalet */
 .nt{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 14px;min-height:60px;background:var(--ice);border:1px solid var(--line);border-radius:14px;cursor:pointer}
 .nt b,.nt small{display:block}.nt small{color:var(--dim);font-size:14px;margin-top:2px}
@@ -1376,10 +1384,16 @@ return e.map(([k,v])=>`<div style="display:grid;grid-template-columns:7.5em 1fr 
 const days=[];{const m=new Map((d.days||[]).map(x=>[x.d,x]));const now=new Date();for(let i=13;i>=0;i--){const t=new Date(now.getFullYear(),now.getMonth(),now.getDate()-i);const k=t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");days.push({k,t,u:(m.get(k)||{}).u||0})}}
 const mx=Math.max(1,...days.map(x=>x.u));
 const chart=`<div style="display:flex;align-items:flex-end;gap:4px;height:120px;margin-top:8px">${days.map(x=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%" title="${x.k}: ${x.u} enheter"><span style="font-size:10px;color:var(--dim)">${x.u||""}</span><span style="width:100%;height:${x.u/mx*92}px;min-height:${x.u?3:1}px;border-radius:4px 4px 0 0;background:${x.u?"var(--pink)":"rgba(255,255,255,.15)"}"></span></div>`).join("")}</div><div style="display:flex;gap:4px;margin-top:4px">${days.map((x,i)=>`<span style="flex:1;text-align:center;font-size:10px;color:var(--dim)">${i%2===days.length%2?"":x.t.getDate()}</span>`).join("")}</div>`;
+/* Dag × tvåtimmarspass, nyaste dagen överst, från första räknade dagen */
+const heat=(()=>{const hs=d.hours||[];if(!hs.length)return"";const m=new Map(hs.map(x=>[x.d+"|"+x.h,x.u])),top=Math.max(...hs.map(x=>x.u)),slots=[0,2,4,6,8,10,12,14,16,18,20,22],p2=h=>String(h).padStart(2,"0");
+const rows=days.filter(x=>x.k>=hs[0].d).reverse();
+return`<h3 style="margin:18px 0 0">När de tittar (enheter)</h3><p class="muted" style="font-size:12px;margin:2px 0 0">Dag och klockslag, två timmar per ruta. Ljusare ruta = fler.</p>
+<table class="hm${top>99?" xs":""}"><thead><tr><th scope="col" aria-label="Dag"></th>${slots.map(h=>`<th scope="col" aria-label="Klockan ${h} till ${h+2}">${p2(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(x=>`<tr><th scope="row">${x.t.toLocaleDateString("sv-SE",{weekday:"short"}).replace(".","")} ${x.t.getDate()}/${x.t.getMonth()+1}</th>${slots.map(h=>{const u=m.get(x.k+"|"+h)||0;return`<td title="${x.k} kl ${p2(h)}–${p2(h+2)}: ${u} enheter"${u?` class="l${Math.ceil(u/top*4)}"`:""}>${u||""}</td>`}).join("")}</tr>`).join("")}</tbody></table>`})();
 const since=d.first?new Date(d.first).toLocaleDateString("sv-SE",{day:"numeric",month:"long"}):null;
 return`<p class="muted" style="margin-top:0">${since?`Räknat sedan ${since}. `:"Inga besök ännu. "}Anonymt, en enhet räknas högst en gång per 10 minuter och sida.</p>
 <div class="row" style="gap:8px;flex-wrap:wrap">${tile(d.now,"Just nu (15 min)")}${tile(d.today,"Enheter i dag")}${tile(d.devices,"Enheter totalt")}${tile(d.total,"Besök totalt")}</div>
 <h3 style="margin:18px 0 0">Enheter per dag, senaste 14 dagarna</h3>${chart}
+${heat}
 <h3 style="margin:18px 0 4px">Var de tittar (enheter)</h3>${bars(d.pages,{publik:"Resultatlistan",arkiv:"Årsarkivet",maraton:"Maratontabellen",sekretariat:"Sekretariatet"})}
 <h3 style="margin:18px 0 4px">Telefon eller dator (enheter)</h3>${bars(d.os,{iphone:"iPhone/iPad",android:"Android",dator:"Dator",annat:"Annat"})}
 <p class="muted" style="margin:6px 0 0">${n(d.pwa)} av ${n(d.devices)} enheter har öppnat appen från hemskärmen.</p>
