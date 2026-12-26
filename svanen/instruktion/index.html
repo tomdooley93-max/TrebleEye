@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="robots" content="noindex">
 <title>Svanen – instruktion för tävlingsledningen</title>
 <!-- A4 för utskrift och telefonvy i samma fil. Ändras något här måste svanen-instruktion.pdf skapas om (Skriv ut som PDF, A4). -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;500;700;800&display=swap">
@@ -63,6 +63,7 @@ h3{font-size:17px;margin:16px 0 6px}ol,ul{padding-left:22px}li{margin-bottom:8px
 .qr{font-size:13px}.qr img{width:120px;height:120px}.qr b{font-size:15px}
 .shot{max-width:330px;margin:0 auto}.cap{font-size:13px}
 }
+html,body{touch-action:pan-x pan-y}
 </style></head><body>
 <section class="page">
 <header><img src="emblem.webp" alt="">
@@ -216,4 +217,9 @@ h3{font-size:17px;margin:16px 0 6px}ol,ul{padding-left:22px}li{margin-bottom:8px
 </main>
 <footer><span>Båda koderna byts under Mer › Inloggning. Telefoner med den gamla koden loggas då ut.</span><span>Sida 2 av 2</span></footer>
 </section>
+<script>
+// iPhone struntar i user-scalable=no: stoppa nypzoom själva
+for(const t of["gesturestart","gesturechange"])document.addEventListener(t,e=>e.preventDefault(),{passive:false});
+document.addEventListener("touchmove",e=>{if(e.touches.length>1&&e.cancelable)e.preventDefault()},{passive:false});
+</script>
 </body></html>
