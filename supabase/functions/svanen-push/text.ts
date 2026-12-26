@@ -94,8 +94,8 @@ export function compose(S: Any, ev: Ev, kinds: string[]): Msg | null {
   }
   if (type === "jager") return has("jager") ? { title: "Jäger-paus!", body: `${who(d.p)} tar en shot. Skål!` } : null;
   if (type === "fk") {
-    const g = S.fk?.events.find((x: Any) => x.id === d.g);
-    return g && g.pub !== false && has("fk") ? { title: `Femkampen: ${g.name}`, body: "Resultatet är klart. Öppna appen och se hur det gick." } : null;
+    // Dold igen innan notisen hann iväg: skicka inget
+    return S.fk?.show && has("fk") ? { title: "Femkampens resultat är här", body: "Tävlingsledningen har släppt resultatlistan. Öppna appen och se hur det gick." } : null;
   }
   return null;
 }
